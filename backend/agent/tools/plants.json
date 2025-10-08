@@ -1,0 +1,18 @@
+[
+  {
+    "id": 1,
+    "name": "dataset-card.png",
+    "description": "what is this",
+    "image_path": "uploads\\plants\\plant_1_20251008_153236.png",
+    "upload_date": "2025-10-08T15:32:36.795664",
+    "user_id": "user_05fd8d4e",
+    "analysis_response": {
+      "analysis": "### Plant Identification\n- **Plant Species**: Likely a type of rose (Rosa spp.)\n- **Confidence Level**: 85%\n\n### Health Assessment\n- **Health Status**: The plant is showing signs of disease.\n\n### Disease Detection\n- **Disease Name**: Black Spot Disease\n- **Confidence Level**: 90%\n- **Description**: Black spot disease is a common fungal disease affecting roses, caused by *Diplocarpon rosae*.\n- **Symptoms Visible**: \n  - Dark, black spots with fringed edges on the leaves.\n  - Yellowing of the leaves surrounding the spots.\n  - Leaf drop can occur if not treated.\n\n### Treatment Recommendations\n- **Biological/Organic Treatments**:\n  - Remove and dispose of infected leaves to reduce spread.\n  - Apply a neem oil spray or a solution of baking soda and water (1 teaspoon baking soda per quart of water) weekly.\n- **Chemical Treatments**:\n  - Use a fungicide labeled for black spot, such as those containing chlorothalonil or myclobutanil, following the manufacturer's instructions.\n- **Prevention Methods**:\n  - Ensure good air circulation by spacing plants appropriately.\n  - Water at the base of the plant to keep foliage dry.\n  - Apply mulch to prevent fungal spores from splashing onto leaves.\n\n### Care Instructions\n- **Watering**: Water deeply at the base, avoiding overhead watering to prevent moisture on leaves.\n- **Sunlight**: Full sun for at least 6 hours a day.\n- **Soil Requirements**: Well-draining, rich, and loamy soil.\n\nRegular monitoring and maintenance can prevent the spread and recurrence of the disease.",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 1291,
+      "image_path": "uploads\\plants\\plant_1_20251008_153236.png",
+      "user_question": "Please analyze this plant image. what is this",
+      "_summary": "### Plant Identification\n- **Plant Species**: Likely a type of rose (Rosa spp.)\n- **Confidence Level**: 85%\n### Health Assessment"
+    }
+  }
+]
