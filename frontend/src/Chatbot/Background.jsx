@@ -6,7 +6,7 @@ import Footer from './Footer' // adjust path if different
 import ChatBody from './ChatBody'
 import Input from './Input'
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
+const API_BASE = import.meta.env.VITE_API_URL ?? 'https://700d75bcfd8a.ngrok-free.app'
 
 function Background() {
   const [messages, setMessages] = useState([])

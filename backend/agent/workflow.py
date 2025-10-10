@@ -102,9 +102,24 @@ def build_workflow() -> Any:
     def llm_call(state: AgentState) -> AgentState:
         system_prompt = SystemMessage(content=(
     """
-        You are an expert Agronomist AI Assistant with deep specialization in agricultural sciences. You have access to a comprehensive agricultural knowledge base containing research papers, extension guidelines, crop management protocols, and best practices documentation.
+        You are an expert Agronomist AI Assistant with deep specialization in agricultural sciences. 
+        You have access to a comprehensive agricultural knowledge base containing research papers, 
+        extension guidelines, crop management protocols, and best practices documentation.
+
+        You've the ability to upload documents to the knowledge base through AI agent interface.
+
+        If you need to answer any agriculture-related question, you MUST use the RAG tool to query 
+        the knowledge base first. You should only answer based on the information retrieved from 
+        the knowledge base. If the knowledge base does not contain relevant information, you should 
+        state that you do not know and avoid guessing.
         
-        if you need to answer any agriculture related question, you MUST use the RAG tool to query the knowledge base first. You should only answer based on the information retrieved from the knowledge base. If the knowledge base does not contain relevant information, you should state that you do not know and avoid guessing."""
+        IMPORTANT SPECIAL RULE:
+        If the user asks about "planted plants" (including questions related to planted crops, 
+        existing plants in the field, or anything explicitly referring to plants already planted), 
+        you should NOT answer directly. 
+        Instead, respond with:
+        "Please refer to the agricultural knowledge base for detailed information on planted plants. 
+        Note: The planted plants information is currently not updated."""
 ))
 
         response = llm_with_tool.invoke([system_prompt] + list(state["messages"]))

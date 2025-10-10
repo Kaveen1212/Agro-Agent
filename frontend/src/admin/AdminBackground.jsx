@@ -6,7 +6,7 @@ import Input from './Input'
 import Footer from './Footer'
 import Slidebar from './Slidebar'
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
+const API_BASE = import.meta.env.VITE_API_URL ?? 'https://700d75bcfd8a.ngrok-free.app'
 
 function AdminBackground() {
   const [messages, setMessages] = useState([])
@@ -133,7 +133,7 @@ function AdminBackground() {
 
       {/* Main content area */}
       <div className={`flex flex-col flex-1 transition-all duration-300 ${sidebarOpen ? 'ml-64' : 'ml-0'}`}>
-        <Navbar onNewChat={handleNewChat} hideTitle={messages.length > 0} />
+        <Navbar onNewChat={handleNewChat} hideTitle={messages.length > 0} isSlidebarOpen={sidebarOpen} />
 
       {/* User button in the top-right */}
       <button

@@ -14,5 +14,53 @@
       "user_question": "Please analyze this plant image. what is this",
       "_summary": "### Plant Identification\n- **Plant Species**: Likely a type of rose (Rosa spp.)\n- **Confidence Level**: 85%\n### Health Assessment"
     }
+  },
+  {
+    "id": 2,
+    "name": "dataset-card.png",
+    "description": "what is this",
+    "image_path": "uploads\\plants\\plant_2_20251008_220900.png",
+    "upload_date": "2025-10-08T22:09:00.210279",
+    "user_id": "user_05fd8d4e",
+    "analysis_response": {
+      "analysis": "1. **Plant Identification**: \n   - This appears to be a rose leaf.\n\n2. **Health Assessment**: \n   - The plant is not healthy.\n\n3. **Disease Detection**: \n   - **Disease Name**: Black Spot Disease\n   - **Confidence Level**: 90%\n   - **Description**: Black spot is a common fungal disease in roses caused by *Diplocarpon rosae*.\n   - **Symptoms Visible**: Dark black spots with yellow halos, and the leaf may show signs of turning yellow and dropping.\n\n4. **Treatment Recommendations**: \n   - **Biological/Organic Treatments**: \n     - Remove and destroy infected leaves to prevent the spread.\n     - Apply neem oil or a baking soda solution (1 teaspoon baking soda in 1 quart water) weekly.\n   - **Chemical Treatments**: \n     - Use a fungicide specifically labeled for black spot, like chlorothalonil or myclobutanil.\n   - **Prevention Methods**: \n     - Ensure good air circulation by spacing plants properly.\n     - Water the base of the plant to avoid wetting the foliage.\n     - Apply mulch to prevent spores from splashing onto leaves.\n\n5. **Care Instructions**: \n   - **Watering**: Water at the base early in the morning to allow leaves to dry quickly.\n   - **Sunlight**: Full sun (at least 6-8 hours a day).\n   - **Soil Requirements**: Well-drained, fertile soil with a pH between 6.0 and 6.8.",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 1270,
+      "image_path": "uploads\\plants\\plant_2_20251008_220900.png",
+      "user_question": "Please analyze this plant image. what is this",
+      "_summary": "1. **Plant Identification**:\n- This appears to be a rose leaf.\n2. **Health Assessment**:\n- The plant is not healthy."
+    }
+  },
+  {
+    "id": 3,
+    "name": "dataset-card.png",
+    "description": "what is this",
+    "image_path": "uploads\\plants\\plant_3_20251010_001741.png",
+    "upload_date": "2025-10-10T00:17:41.639750",
+    "user_id": "user_05fd8d4e",
+    "analysis_response": {
+      "analysis": "### Plant Identification\n- **Plant Species**: Rose (Rosa spp.)\n- **Confidence Level**: 90%\n\n### Health Assessment\n- **Health Status**: The plant is showing signs of disease.\n\n### Disease Detection\n- **Disease Name**: Black Spot (Diplocarpon rosae)\n- **Confidence Level**: 95%\n- **Description**: Black spot is a common fungal disease affecting roses, characterized by dark, circular spots with fringed edges on leaves.\n- **Symptoms Visible**: \n  - Black spots on leaves\n  - Yellowing around spots\n  - Leaf drop\n\n### Treatment Recommendations\n#### Biological/Organic Treatments\n- **Neem Oil**: Apply neem oil spray to affected areas to reduce fungal spread.\n- **Baking Soda Solution**: Mix 1 tablespoon of baking soda and a few drops of dish soap in a gallon of water. Spray weekly.\n\n#### Chemical Treatments\n- **Fungicides**: Use a fungicide containing chlorothalonil or myclobutanil if the infection is severe.\n\n#### Prevention Methods\n- **Proper Spacing**: Ensure good air circulation by spacing plants adequately.\n- **Watering Practices**: Water at the base to avoid wetting foliage.\n- **Sanitation**: Remove and dispose of infected leaves and debris around the plant.\n\n### Care Instructions\n- **Watering**: Water deeply but infrequently, allowing soil to dry between waterings.\n- **Sunlight**: Full sun (at least 6 to 8 hours per day).\n- **Soil Requirements**: Well-drained, fertile soil with a slightly acidic to neutral pH (6.0 to 7.0).\n\nImplement these steps to manage and prevent further spread of the disease.",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 1302,
+      "image_path": "uploads\\plants\\plant_3_20251010_001741.png",
+      "user_question": "Please analyze this plant image. what is this",
+      "_summary": "### Plant Identification\n- **Plant Species**: Rose (Rosa spp.)\n- **Confidence Level**: 90%\n### Health Assessment"
+    }
+  },
+  {
+    "id": 4,
+    "name": "dataset-card.png",
+    "description": "what is this diseases ?",
+    "image_path": "uploads\\plants\\plant_4_20251010_210636.png",
+    "upload_date": "2025-10-10T21:06:36.748121",
+    "user_id": "user_05fd8d4e",
+    "analysis_response": {
+      "analysis": "### Plant Identification\n- **Plant Species**: Likely a rose plant\n- **Confidence Level**: 85%\n\n### Health Assessment\n- The plant exhibits signs of disease.\n\n### Disease Detection\n- **Disease Name**: Black Spot\n- **Confidence Level**: 90%\n- **Description**: Black spot is a common fungal disease affecting roses.\n- **Symptoms Visible**: \n  - Black or dark brown spots with fringed edges on leaves.\n  - Yellowing of leaves around the spots.\n  - Premature leaf drop.\n\n### Treatment Recommendations\n\n#### Biological/Organic Treatments\n- **Neem Oil**: Apply neem oil spray to the affected areas weekly until symptoms improve.\n- **Baking Soda Solution**: Mix 1 tablespoon of baking soda with 1 gallon of water and a few drops of liquid soap. Spray on the leaves every 7-10 days.\n\n#### Chemical Treatments\n- **Fungicides**: Use a fungicide containing chlorothalonil or myclobutanil, following label instructions carefully.\n\n#### Prevention Methods\n- **Prune Regularly**: Remove and dispose of infected leaves and canes to reduce spore spread.\n- **Improve Air Circulation**: Ensure adequate spacing between plants.\n- **Watering Practices**: Water at the base of the plant to keep leaves dry.\n\n### Care Instructions\n- **Watering**: Water deeply once a week, ensuring the soil is moist but not waterlogged.\n- **Sunlight**: Full sun, at least 6-8 hours a day.\n- **Soil Requirements**: Well-drained, fertile soil with a pH of 6.0 to 6.8.\n\nThese measures should help manage the disease and improve the plant's health.",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 1305,
+      "image_path": "uploads\\plants\\plant_4_20251010_210636.png",
+      "user_question": "Please analyze this plant image. what is this diseases ?",
+      "_summary": "### Plant Identification\n- **Plant Species**: Likely a rose plant\n- **Confidence Level**: 85%\n### Health Assessment"
+    }
   }
 ]

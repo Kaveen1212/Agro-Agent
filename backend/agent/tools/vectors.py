@@ -7,6 +7,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.vectorstores import Qdrant
 from qdrant_client import QdrantClient
 from langchain.schema import Document
+import pandas as pd
 
 
 load_dotenv()
@@ -87,7 +88,86 @@ class EmbeddingsManager:
                 raise ConnectionError(f"❌ Failed to connect to Qdrant: {e2}")
 
         return f"✅ Embeddings created! Added {len(splits)} chunks to collection '{self.collection_name}'"
-    
+
+    def create_embeddings_from_excel(self, excel_path: str):
+        """Extract text from Excel file and create embeddings"""
+        if not os.path.exists(excel_path):
+            raise FileNotFoundError(f"❌ File {excel_path} not found")
+
+        try:
+            # Read Excel file (supports both .xlsx and .xls)
+            df = pd.read_excel(excel_path, sheet_name=None)  # Read all sheets
+
+            if not df:
+                raise ValueError("❌ No sheets found in Excel file")
+
+            # Process each sheet
+            all_documents = []
+            for sheet_name, sheet_df in df.items():
+                # Convert DataFrame to text representation
+                # Include headers and rows
+                text_content = f"Sheet: {sheet_name}\n\n"
+                text_content += f"Columns: {', '.join(str(col) for col in sheet_df.columns)}\n\n"
+
+                # Convert rows to text
+                for idx, row in sheet_df.iterrows():
+                    row_text = " | ".join(f"{col}: {val}" for col, val in row.items() if pd.notna(val))
+                    text_content += f"Row {idx + 1}: {row_text}\n"
+
+                # Create a document for this sheet
+                doc = Document(
+                    page_content=text_content,
+                    metadata={
+                        "source": excel_path,
+                        "sheet_name": sheet_name,
+                        "row_count": len(sheet_df),
+                        "column_count": len(sheet_df.columns)
+                    }
+                )
+                all_documents.append(doc)
+
+            if not all_documents:
+                raise ValueError("❌ No content extracted from Excel")
+
+            # Split documents into chunks
+            text_splitter = RecursiveCharacterTextSplitter(
+                chunk_size=1000,
+                chunk_overlap=250
+            )
+            splits = text_splitter.split_documents(all_documents)
+
+            if not splits:
+                raise ValueError("❌ No text chunks created from Excel")
+
+            try:
+                # Add to existing collection
+                vectorstore = Qdrant(
+                    client=self.client,
+                    embeddings=self.embeddings,
+                    collection_name=self.collection_name,
+                )
+                vectorstore.add_documents(splits)
+
+            except Exception as e:
+                # If collection doesn't exist, create it
+                try:
+                    Qdrant.from_documents(
+                        splits,
+                        self.embeddings,
+                        url=self.qdrant_url,
+                        api_key=self.qdrant_api_key,
+                        prefer_grpc=False,
+                        collection_name=self.collection_name,
+                        force_recreate=True,
+                    )
+                except Exception as e2:
+                    raise ConnectionError(f"❌ Failed to connect to Qdrant: {e2}")
+
+            return f"✅ Embeddings created! Added {len(splits)} chunks from {len(df)} sheets to collection '{self.collection_name}'"
+
+        except Exception as e:
+            raise ValueError(f"❌ Failed to process Excel file: {e}")
+
     def add_text_chunks(self, texts: List[str], metadatas: Optional[List[dict]] = None):
         """Add text chunks directly to the vector store"""
         if not texts:
