@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import Navbar from './Navbar'
 import { useNavigate } from 'react-router-dom'
 import ChatBody from './ChatBody'
@@ -6,13 +6,12 @@ import Input from './Input'
 import Footer from './Footer'
 import Slidebar from './Slidebar'
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'https://700d75bcfd8a.ngrok-free.app'
+const API_BASE = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
 
-function AdminBackground() {
+function AdminBackground({ user }) {
   const [messages, setMessages] = useState([])
   const [isLoading, setIsLoading] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const navigate = useNavigate()
 
   const handleSend = async (text) => {
     const content = text.trim()
@@ -129,21 +128,12 @@ function AdminBackground() {
         isOpen={sidebarOpen}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
         onNewChat={handleNewChat}
+        user={user}
       />
 
       {/* Main content area */}
       <div className={`flex flex-col flex-1 transition-all duration-300 ${sidebarOpen ? 'ml-64' : 'ml-0'}`}>
-        <Navbar onNewChat={handleNewChat} hideTitle={messages.length > 0} isSlidebarOpen={sidebarOpen} />
-
-      {/* User button in the top-right */}
-      <button
-        type="button"
-        title="User"
-        onClick={() => navigate('/')}
-        className="absolute top-4 right-4 z-30 inline-flex items-center gap-2 px-3 py-1.5 bg-[#6C7C59] text-white text-sm font-medium rounded-md shadow hover:opacity-90 focus:outline-none cursor-pointer"
-      >
-        User
-      </button>
+        <Navbar onNewChat={handleNewChat} hideTitle={messages.length > 0} isSlidebarOpen={sidebarOpen} user={user} />
 
       {messages.length === 0 ? (
         <div className='flex-1 flex flex-col items-center justify-center px-4 relative'>
@@ -184,7 +174,9 @@ function AdminBackground() {
       />
 
       {/* Always-visible footer */}
-      <div className='fixed xl:-bottom-3 lg:-bottom-3 bottom-0 left-0 w-full h-10 lg:h-15 xl:h-15 z-10'>
+      <div className={`fixed xl:-bottom-3 lg:-bottom-3 bottom-0 left-0 h-10 lg:h-15 xl:h-15 bg-transparent z-10 transition-all duration-300 ${
+        sidebarOpen ? 'lg:left-64 xl:left-64 lg:w-[calc(100%-16rem)] xl:w-[calc(100%-16rem)] w-full' : 'left-0 w-full'
+      }`}>
         <Footer />
       </div>
       </div>

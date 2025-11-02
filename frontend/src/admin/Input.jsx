@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react'
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'https://700d75bcfd8a.ngrok-free.app'
+const API_BASE = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
 
 function Input({ onSend, placement = 'fixed', autoFocus = false, offsetBottom = 0, isLoading = false, onFileUpload }) {
   const [value, setValue] = useState('')

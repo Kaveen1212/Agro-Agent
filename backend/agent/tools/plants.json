@@ -62,5 +62,117 @@
       "user_question": "Please analyze this plant image. what is this diseases ?",
       "_summary": "### Plant Identification\n- **Plant Species**: Likely a rose plant\n- **Confidence Level**: 85%\n### Health Assessment"
     }
+  },
+  {
+    "id": 5,
+    "name": "76ac151dd54edca8119f671b5dfbe3c7.jpg",
+    "description": "what is this",
+    "image_path": "uploads\\plants\\plant_5_20251023_165147.jpg",
+    "upload_date": "2025-10-23T16:51:47.038314",
+    "user_id": "user_05fd8d4e",
+    "analysis_response": {
+      "analysis": "This image is not of a plant; it's an artistic depiction of a cute, cartoon robot. If you have an image of a plant you'd like analyzed, please provide that.",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 978,
+      "image_path": "uploads\\plants\\plant_5_20251023_165147.jpg",
+      "user_question": "Please analyze this plant image. what is this",
+      "_summary": "This image is not of a plant; it's an artistic depiction of a cute, cartoon robot. If you have an image of a plant you'd like analyzed, please provide that."
+    }
+  },
+  {
+    "id": 6,
+    "name": "76ac151dd54edca8119f671b5dfbe3c7.jpg",
+    "description": "Please analyze this plant image and identify any diseases or health issues.",
+    "image_path": "uploads\\plants\\plant_6_20251023_165428.jpg",
+    "upload_date": "2025-10-23T16:54:28.054356",
+    "user_id": "user_05fd8d4e",
+    "analysis_response": {
+      "analysis": "This image is of a cute robot illustration, not a plant. If you have a plant image you'd like analyzed, please upload that, and I can help with identifying any diseases or health issues.",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 992,
+      "image_path": "uploads\\plants\\plant_6_20251023_165428.jpg",
+      "user_question": "Please analyze this plant image. Please analyze this plant image and identify any diseases or health issues.",
+      "_summary": "This image is of a cute robot illustration, not a plant. If you have a plant image you'd like analyzed, please upload that, and I can help with identifying any diseases or health issues."
+    }
+  },
+  {
+    "id": 7,
+    "name": "76ac151dd54edca8119f671b5dfbe3c7.jpg",
+    "description": "what iis this",
+    "image_path": "uploads\\plants\\plant_7_20251023_171200.jpg",
+    "upload_date": "2025-10-23T17:12:00.192544",
+    "user_id": "user_05fd8d4e",
+    "analysis_response": {
+      "analysis": "This image shows an illustration of a cute robot character, not a plant. If you have an image of a plant that you would like analyzed, please provide it, and I'll be happy to help!",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 984,
+      "image_path": "uploads\\plants\\plant_7_20251023_171200.jpg",
+      "user_question": "Please analyze this plant image. what iis this",
+      "_summary": "This image shows an illustration of a cute robot character, not a plant. If you have an image of a plant that you would like analyzed, please provide it, and I'll be happy to help!"
+    }
+  },
+  {
+    "id": 8,
+    "name": "1000656775.jpg",
+    "description": "What is this",
+    "image_path": "uploads\\plants\\plant_8_20251023_181001.jpg",
+    "upload_date": "2025-10-23T18:10:01.375468",
+    "user_id": "user_05fd8d4e",
+    "analysis_response": {
+      "analysis": "This image does not contain a plant; it seems to show a person. I can't provide plant identification or analysis for this image. If you have a picture of a plant, feel free to share it, and I'll be happy to help!",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 991,
+      "image_path": "uploads\\plants\\plant_8_20251023_181001.jpg",
+      "user_question": "Please analyze this plant image. What is this",
+      "_summary": "This image does not contain a plant; it seems to show a person. I can't provide plant identification or analysis for this image. If you have a picture of a plant, feel free to share it, and I'll be happy to help!"
+    }
+  },
+  {
+    "id": 9,
+    "name": "plant1.png",
+    "description": "what is this",
+    "image_path": "uploads\\plants\\plant_9_20251023_181248.png",
+    "upload_date": "2025-10-23T18:12:48.603213",
+    "user_id": "user_05fd8d4e",
+    "analysis_response": {
+      "analysis": "The image is black and I can't see any plant details. Please upload a clear image of the plant for analysis.",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 1306,
+      "image_path": "uploads\\plants\\plant_9_20251023_181248.png",
+      "user_question": "Please analyze this plant image. what is this",
+      "_summary": "The image is black and I can't see any plant details. Please upload a clear image of the plant for analysis."
+    }
+  },
+  {
+    "id": 10,
+    "name": "plant1.png",
+    "description": "what is this",
+    "image_path": "uploads\\plants\\plant_10_20251023_181624.png",
+    "upload_date": "2025-10-23T18:16:25.242797",
+    "user_id": "user_05fd8d4e",
+    "analysis_response": {
+      "analysis": "It seems like the image is broken or not visible. Could you please try uploading it again or describe the plant? That way, I can help you with identifying it and providing more information.",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 1321,
+      "image_path": "uploads\\plants\\plant_10_20251023_181624.png",
+      "user_question": "Please analyze this plant image. what is this",
+      "_summary": "It seems like the image is broken or not visible. Could you please try uploading it again or describe the plant? That way, I can help you with identifying it and providing more information."
+    }
+  },
+  {
+    "id": 11,
+    "name": "1000652568.jpg",
+    "description": "What is this",
+    "image_path": "uploads\\plants\\plant_11_20251024_204922.jpg",
+    "upload_date": "2025-10-24T20:49:22.333384",
+    "user_id": "user_05fd8d4e",
+    "analysis_response": {
+      "analysis": "This is an image of a Cosmos flower, likely Cosmos sulphureus, known for its bright orange or yellow blooms.\n\n### Plant Identification:\n- **Species**: Cosmos sulphureus\n- **Confidence Level**: High\n\n### Health Assessment:\n- The plant appears healthy with vibrant flowers and green foliage.\n\n### Care Instructions:\n- **Watering**: Moderate; allow the soil to dry between watering.\n- **Sunlight**: Full sun for best blooming.\n- **Soil**: Well-drained, average garden soil.\n\n### Additional Tips:\n- Deadhead spent flowers to encourage more blooms.\n- Tolerant of drought and poor soil conditions, making it easy to grow.",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 1422,
+      "image_path": "uploads\\plants\\plant_11_20251024_204922.jpg",
+      "user_question": "Please analyze this plant image. What is this",
+      "_summary": "This is an image of a Cosmos flower, likely Cosmos sulphureus, known for its bright orange or yellow blooms.\n### Plant Identification:\n- **Species**: Cosmos sulphureus\n- **Confidence Level**: High"
+    }
   }
 ]

@@ -163,7 +163,7 @@ function ChatBody({ messages = [], previousMessages = [], isLoading = false }) {
   }
 
   return (
-    <div ref={containerRef} className="flex-1 overflow-y-auto px-4 scrollbar-hide playfair" id="messages" onScroll={onScroll} style={{ paddingBottom: '20px', height: 'calc(100vh - 200px)', maxHeight: 'calc(100vh - 200px)', scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+    <div ref={containerRef} className="flex-1 overflow-y-auto px-0 scrollbar-hide playfair" id="messages" onScroll={onScroll} style={{ paddingBottom: '20px', height: 'calc(100vh - 200px)', maxHeight: 'calc(100vh - 200px)', scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
       <div className="mx-auto w-full max-w-6xl lg:max-w-4xl xl:lg:max-w-5xl space-y-4 py-4">
         {showPrev && previousMessages.map((m, i) => <Bubble key={`prev-${i}`} m={m} />)}
         {messages.map((m, i) => (

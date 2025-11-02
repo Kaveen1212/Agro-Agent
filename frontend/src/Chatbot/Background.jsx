@@ -7,7 +7,7 @@ import Slidebar from './Slidebar'
 import { db } from '../firebase'
 import { collection, addDoc, updateDoc, deleteDoc, doc, query, where, getDocs, orderBy } from 'firebase/firestore'
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'https://3c8dde09cda8.ngrok-free.app'
+const API_BASE = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
 
 function Background({ user }) {
   const [messages, setMessages] = useState([])
