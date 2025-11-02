@@ -82,6 +82,12 @@ class ChatResponse(BaseModel):
     content: str  # markdown
 
 
+class UploadResponse(BaseModel):
+    status: str
+    detail: str
+    document_path: Optional[str] = None
+
+
 # -------------------------
 # Helpers
 # -------------------------
@@ -175,9 +181,105 @@ async def chat(req: ChatRequest):
 
 
 # -------------------------
+# Excel Upload Endpoint
+# -------------------------
+@app.post("/api/upload_xlsx", response_model=UploadResponse)
+async def upload_xlsx(file: UploadFile = File(...)):
+    if not file.filename.lower().endswith((".xlsx", ".xls")):
+        raise HTTPException(status_code=400, detail="Only Excel files (.xlsx, .xls) are accepted.")
+
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(file.filename)[1]) as tmp:
+            tmp_path = tmp.name
+            contents = await file.read()
+            tmp.write(contents)
+    except Exception as e:
+        logger.error("Failed to save upload: %s\n%s", e, traceback.format_exc())
+        raise HTTPException(status_code=500, detail=f"Failed to save upload: {e}")
+
+    missing_env = []
+    for var in ("QDRANT_URL", "QDRANT_API_KEY", "OPENAI_API_KEY"):
+        if not os.environ.get(var):
+            missing_env.append(var)
+
+    if missing_env:
+        try:
+            os.remove(tmp_path)
+        except Exception:
+            pass
+        detail = (
+            f"Missing required environment variables for embeddings: {', '.join(missing_env)}"
+        )
+        logger.error(detail)
+        raise HTTPException(status_code=500, detail=detail)
+
+    # Save permanent copy of the Excel file
+    timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
+    safe_filename = os.path.basename(file.filename)
+    file_extension = os.path.splitext(safe_filename)[1]
+    permanent_filename = f"{os.path.splitext(safe_filename)[0]}_{timestamp}{file_extension}"
+    permanent_path = os.path.join("uploads", "documents", permanent_filename)
+
+    try:
+        import shutil
+        shutil.copy2(tmp_path, permanent_path)
+        logger.info(f"Saved permanent copy to {permanent_path}")
+    except Exception as e:
+        logger.error("Failed to save permanent copy: %s", e)
+        permanent_path = None
+
+    try:
+        manager = EmbeddingsManager()
+        result = manager.create_embeddings_from_excel(tmp_path)
+    except Exception as e:
+        logger.error("Embeddings creation failed: %s\n%s", e, traceback.format_exc())
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        try:
+            os.remove(tmp_path)
+        except Exception:
+            pass
+
+    # Save document metadata
+    if permanent_path:
+        try:
+            # Load existing metadata
+            if os.path.exists(DOCUMENTS_METADATA_FILE):
+                with open(DOCUMENTS_METADATA_FILE, 'r', encoding='utf-8') as f:
+                    content = f.read().strip()
+                    documents = json.loads(content) if content else []
+            else:
+                documents = []
+
+            # Create new document entry
+            doc_entry = {
+                "id": len(documents) + 1,
+                "filename": safe_filename,
+                "stored_filename": permanent_filename,
+                "path": f"/uploads/documents/{permanent_filename}",
+                "upload_date": datetime.datetime.now().isoformat(),
+                "user_id": get_user_id(),
+                "size": os.path.getsize(permanent_path),
+                "type": "excel"
+            }
+
+            documents.append(doc_entry)
+
+            # Save metadata
+            with open(DOCUMENTS_METADATA_FILE, 'w', encoding='utf-8') as f:
+                json.dump(documents, f, indent=2, ensure_ascii=False)
+
+            logger.info(f"Saved document metadata for {safe_filename}")
+        except Exception as e:
+            logger.error(f"Failed to save document metadata: {e}")
+
+    return {"status": "success", "detail": result, "document_path": f"/uploads/documents/{permanent_filename}" if permanent_path else None}
+
+
+# -------------------------
 # PDF Upload Endpoint
 # -------------------------
-@app.post("/api/upload_pdf")
+@app.post("/api/upload_pdf", response_model=UploadResponse)
 async def upload_pdf(file: UploadFile = File(...)):
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are accepted.")
@@ -289,7 +391,8 @@ async def upload_pdf(file: UploadFile = File(...)):
                 "path": f"/uploads/documents/{permanent_filename}",
                 "upload_date": datetime.datetime.now().isoformat(),
                 "user_id": get_user_id(),
-                "size": os.path.getsize(permanent_path)
+                "size": os.path.getsize(permanent_path),
+                "type": "pdf"
             }
 
             documents.append(doc_entry)

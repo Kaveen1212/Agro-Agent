@@ -1,13 +1,15 @@
-import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useState, useEffect } from 'react'
+import { signOut } from 'firebase/auth'
+import { auth } from '../firebase'
 
 const API_BASE = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
 
-function Slidebar({ isOpen, onToggle, onNewChat }) {
+function Slidebar({ isOpen, onToggle, onNewChat, user }) {
   const navigate = useNavigate()
   const [documents, setDocuments] = useState([])
   const [documentCount, setDocumentCount] = useState(0)
+  const [showUserMenu, setShowUserMenu] = useState(false)
 
   // Fetch documents when sidebar opens
   useEffect(() => {
@@ -82,6 +84,16 @@ function Slidebar({ isOpen, onToggle, onNewChat }) {
     if (bytes < 1024) return bytes + ' B'
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+  }
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth)
+      setShowUserMenu(false)
+      navigate('/login')
+    } catch (error) {
+      console.error('Failed to logout:', error)
+    }
   }
 
   return (
@@ -214,27 +226,87 @@ function Slidebar({ isOpen, onToggle, onNewChat }) {
             </div>
           </div>
 
-          {/* Bottom Section */}
-          <div className="mt-auto pt-4 border-t border-gray-700">
-            <button
-              onClick={() => navigate('/')}
-              className="flex items-center gap-3 px-3 py-2 text-sm text-gray-300 hover:bg-gray-700 rounded-md transition-colors w-full"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+          {/* Bottom Section - User Info and Login/Logout */}
+          <div className="mt-auto pt-4 border-t border-gray-700 space-y-2 relative">
+            {user ? (
+              <>
+                <div className="flex items-center gap-3 px-3 py-2 text-sm text-gray-300 rounded-md bg-gray-800/50">
+                  <div className="w-8 h-8 rounded-full bg-[#6C7C59] flex items-center justify-center text-white font-semibold flex-shrink-0">
+                    {user.email ? user.email.charAt(0).toUpperCase() : 'U'}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-medium truncate text-gray-200">
+                      {user.displayName || 'User'}
+                    </p>
+                    <p className="text-[10px] text-gray-500 truncate">
+                      {user.email}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setShowUserMenu((v) => !v)}
+                    className="ml-2 p-1.5 text-gray-500 hover:text-gray-300 hover:bg-gray-700 rounded transition-all"
+                    title="User menu"
+                  >
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M6 9l6 6 6-6"
+                      />
+                    </svg>
+                  </button>
+                </div>
+                {showUserMenu && (
+                  <div className="absolute bottom-full left-0 right-0 mb-2 bg-[#1f1f1f] border border-gray-700 rounded-md shadow-lg overflow-hidden z-50">
+                    <button
+                      onClick={handleLogout}
+                      className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-300 hover:bg-gray-700 transition-colors w-full"
+                    >
+                      <svg
+                        className="w-4 h-4"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
+                        />
+                      </svg>
+                      <span>Logout</span>
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <button
+                onClick={() => navigate('/login')}
+                className="flex items-center gap-3 px-3 py-2 text-sm text-gray-300 hover:bg-gray-700 rounded-md transition-colors w-full"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                />
-              </svg>
-              <span>User Mode</span>
-            </button>
+                <svg
+                  className="w-5 h-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                  />
+                </svg>
+                <span>Login</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -243,7 +315,7 @@ function Slidebar({ isOpen, onToggle, onNewChat }) {
       {!isOpen && (
         <button
           onClick={onToggle}
-          className="fixed left-4 top-4 z-40 p-2 bg-[#171717] hover:bg-gray-700 rounded-md transition-colors border border-gray-700"
+          className="fixed left-4 top-4 z-40 p-2 bg-transparent hover:bg-gray-700 rounded-md transition-colors"
           title="Open sidebar"
         >
           <svg

@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Firestore Connection</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #6C7C59;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f9f9f9;
+            border-left: 4px solid #6C7C59;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        button {
+            background: #6C7C59;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            opacity: 0.9;
+        }
+        pre {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔥 Firestore Connection Test</h1>
+        <p>This page will test your Firestore database connection and show you exactly what's wrong.</p>
+
+        <div class="test-section">
+            <h3>Step 1: Initialize Firebase</h3>
+            <div id="initStatus">Testing...</div>
+        </div>
+
+        <div class="test-section">
+            <h3>Step 2: Check Authentication</h3>
+            <div id="authStatus">Waiting for Firebase...</div>
+        </div>
+
+        <div class="test-section">
+            <h3>Step 3: Test Firestore Write</h3>
+            <button id="testWrite">Test Write</button>
+            <div id="writeStatus"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>Step 4: Test Firestore Read</h3>
+            <button id="testRead">Test Read</button>
+            <div id="readStatus"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>Console Logs</h3>
+            <pre id="logs"></pre>
+        </div>
+
+        <div class="test-section">
+            <h3>📋 What To Do Next</h3>
+            <div id="instructions"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        // Import Firebase
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+        import { getFirestore, collection, addDoc, getDocs, query, where } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+
+        const logs = [];
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            logs.push(`[${timestamp}] ${message}`);
+            document.getElementById('logs').textContent = logs.join('\n');
+            console.log(message);
+        }
+
+        function setStatus(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+
+        // Firebase configuration (same as your app)
+        const firebaseConfig = {
+            apiKey: "AIzaSyChR9h-QeDjTqvQn6k1x8NxAgZaBLxEaVE",
+            authDomain: "agronomists-agent.firebaseapp.com",
+            projectId: "agronomists-agent",
+            storageBucket: "agronomists-agent.firebasestorage.app",
+            messagingSenderId: "423256497149",
+            appId: "1:423256497149:web:7f6ea4131c5329e4c0d794",
+            measurementId: "G-KLZLEJSFDH"
+        };
+
+        let app, auth, db, currentUser;
+
+        // Step 1: Initialize Firebase
+        try {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+            log('✅ Firebase initialized successfully');
+            setStatus('initStatus', '✅ Firebase is initialized correctly!', 'success');
+        } catch (error) {
+            log('❌ Firebase initialization failed: ' + error.message);
+            setStatus('initStatus', '❌ Firebase initialization failed: ' + error.message, 'error');
+        }
+
+        // Step 2: Check Authentication
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                log('✅ User is signed in: ' + user.email);
+                setStatus('authStatus', `✅ Signed in as: ${user.email}<br>User ID: ${user.uid}`, 'success');
+            } else {
+                log('⚠️ No user is signed in');
+                setStatus('authStatus', '⚠️ No user signed in. Please log in to your app first, then refresh this page.', 'warning');
+            }
+        });
+
+        // Step 3: Test Write
+        document.getElementById('testWrite').addEventListener('click', async () => {
+            setStatus('writeStatus', '⏳ Testing write to Firestore...', 'warning');
+            log('🔄 Attempting to write test document...');
+
+            if (!currentUser) {
+                setStatus('writeStatus', '❌ Cannot test write: No user signed in', 'error');
+                log('❌ Write test failed: No user signed in');
+                return;
+            }
+
+            try {
+                const testData = {
+                    id: Date.now().toString(),
+                    title: 'Test Chat - ' + new Date().toLocaleString(),
+                    userId: currentUser.uid,
+                    timestamp: new Date().toISOString(),
+                    messages: [
+                        {
+                            role: 'user',
+                            content: 'Test message',
+                            timestamp: new Date().toISOString()
+                        }
+                    ]
+                };
+
+                log('📝 Test data prepared: ' + JSON.stringify(testData, null, 2));
+                const docRef = await addDoc(collection(db, 'chats'), testData);
+                log('✅ Write successful! Document ID: ' + docRef.id);
+                setStatus('writeStatus', `✅ Write successful!<br>Document ID: ${docRef.id}<br><br>✓ Firestore database exists<br>✓ Security rules allow write<br>✓ Connection is working`, 'success');
+
+                setStatus('instructions', `
+                    <div class="status success">
+                        <h4>✅ Firestore is working correctly!</h4>
+                        <p>Your database is properly configured. If chat history still clears after refresh, try:</p>
+                        <ol>
+                            <li>Clear browser cache (Ctrl+Shift+Delete)</li>
+                            <li>Hard refresh your app (Ctrl+Shift+R)</li>
+                            <li>Check browser console in your app for any errors</li>
+                            <li>Make sure you're logged in when testing</li>
+                        </ol>
+                    </div>
+                `, 'success');
+            } catch (error) {
+                log('❌ Write failed: ' + error.code + ' - ' + error.message);
+                let instructions = '';
+
+                if (error.code === 'permission-denied') {
+                    setStatus('writeStatus', `❌ Permission Denied!<br><br>Your Firestore security rules are blocking writes.`, 'error');
+                    instructions = `
+                        <div class="status error">
+                            <h4>❌ Security Rules Problem</h4>
+                            <p><strong>Solution:</strong></p>
+                            <ol>
+                                <li>Go to <a href="https://console.firebase.google.com/project/agronomists-agent/firestore/rules" target="_blank">Firebase Console → Firestore → Rules</a></li>
+                                <li>Replace all rules with:</li>
+                            </ol>
+                            <pre style="font-size: 12px;">rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /chats/{chatId} {
+      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
+    }
+  }
+}</pre>
+                            <p>3. Click <strong>Publish</strong></p>
+                            <p>4. Wait 1 minute, then test again</p>
+                        </div>
+                    `;
+                } else if (error.code === 'unavailable' || error.message.includes('FIRESTORE (10.7.1) INTERNAL ASSERTION FAILED')) {
+                    setStatus('writeStatus', `❌ Firestore Database Not Found!<br><br>The database doesn't exist yet.`, 'error');
+                    instructions = `
+                        <div class="status error">
+                            <h4>❌ Database Doesn't Exist</h4>
+                            <p><strong>Solution:</strong></p>
+                            <ol>
+                                <li>Go to <a href="https://console.firebase.google.com/project/agronomists-agent/firestore" target="_blank">Firebase Console → Firestore Database</a></li>
+                                <li>Click <strong>"Create database"</strong></li>
+                                <li>Choose <strong>"Start in production mode"</strong></li>
+                                <li>Select your region (e.g., us-central)</li>
+                                <li>Click <strong>"Enable"</strong></li>
+                                <li>Wait 1-2 minutes for creation</li>
+                                <li>Then set security rules (see SETUP_FIRESTORE_NOW.md)</li>
+                            </ol>
+                        </div>
+                    `;
+                } else {
+                    setStatus('writeStatus', `❌ Write failed: ${error.code}<br>${error.message}`, 'error');
+                    instructions = `
+                        <div class="status error">
+                            <h4>❌ Unknown Error</h4>
+                            <p>Error code: ${error.code}</p>
+                            <p>Error message: ${error.message}</p>
+                            <p>Check the console logs above for more details.</p>
+                        </div>
+                    `;
+                }
+
+                setStatus('instructions', instructions);
+            }
+        });
+
+        // Step 4: Test Read
+        document.getElementById('testRead').addEventListener('click', async () => {
+            setStatus('readStatus', '⏳ Testing read from Firestore...', 'warning');
+            log('🔄 Attempting to read documents...');
+
+            if (!currentUser) {
+                setStatus('readStatus', '❌ Cannot test read: No user signed in', 'error');
+                log('❌ Read test failed: No user signed in');
+                return;
+            }
+
+            try {
+                const q = query(collection(db, 'chats'), where('userId', '==', currentUser.uid));
+                const querySnapshot = await getDocs(q);
+
+                log(`✅ Read successful! Found ${querySnapshot.docs.length} documents`);
+
+                if (querySnapshot.docs.length === 0) {
+                    setStatus('readStatus', `✅ Read successful, but no documents found.<br><br>Try the "Test Write" button first to create a document.`, 'warning');
+                } else {
+                    let docList = '<ul>';
+                    querySnapshot.docs.forEach(doc => {
+                        const data = doc.data();
+                        docList += `<li>ID: ${doc.id}<br>Title: ${data.title}<br>Messages: ${data.messages?.length || 0}</li>`;
+                        log(`📄 Document ${doc.id}: ${data.title}`);
+                    });
+                    docList += '</ul>';
+                    setStatus('readStatus', `✅ Read successful!<br>Found ${querySnapshot.docs.length} document(s):<br>${docList}`, 'success');
+                }
+            } catch (error) {
+                log('❌ Read failed: ' + error.code + ' - ' + error.message);
+
+                if (error.code === 'permission-denied') {
+                    setStatus('readStatus', `❌ Permission Denied!<br><br>Security rules are blocking reads.`, 'error');
+                } else if (error.code === 'failed-precondition') {
+                    setStatus('readStatus', `⚠️ Index required.<br><br>The query needs an index. Click the link in the error to create it automatically.`, 'warning');
+                } else {
+                    setStatus('readStatus', `❌ Read failed: ${error.code}<br>${error.message}`, 'error');
+                }
+            }
+        });
+
+        log('🔥 Firestore test page loaded');
+        log('👉 Make sure you are logged in to your main app');
+        log('👉 Then click the test buttons above');
+    </script>
+</body>
+</html>

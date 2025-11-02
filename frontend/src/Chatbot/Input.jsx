@@ -1,13 +1,15 @@
 import React, { useState } from 'react'
+import { API_URL } from '../config'
 
-function Input({ 
-  onSend, 
+function Input({
+  onSend,
   onStop,
   onFileUpload,
-  placement = 'fixed', 
-  autoFocus = false, 
-  offsetBottom = 0, 
-  isLoading = false 
+  placement = 'fixed',
+  autoFocus = false,
+  offsetBottom = 0,
+  isLoading = false,
+  isSlidebarOpen = false
 }) {
   const [value, setValue] = useState('');
   const [uploadedImage, setUploadedImage] = useState(null);
@@ -23,7 +25,7 @@ function Input({
     formData.append('file', file);
 
     const response = await fetch(
-      `http://127.0.0.1:8000/api/upload_img?description=${encodeURIComponent(description)}`,
+      `${API_URL}/api/upload_img?description=${encodeURIComponent(description)}`,
       {
         method: 'POST',
         body: formData,
@@ -73,7 +75,7 @@ function Input({
         // Use the backend image URL if available, otherwise use preview URL
         const imageUrl = uploadedImage
           ? (uploadedData?.image_path
-              ? `http://127.0.0.1:8000${uploadedData.image_path}`
+              ? `${API_URL}${uploadedData.image_path}`
               : uploadedImage.previewUrl)
           : null;
 
@@ -156,14 +158,16 @@ function Input({
     <div
       className={
         isFixed
-          ? 'fixed left-0 w-full bg-transparent text-[#3d3d3d] flex justify-center px-4 py-4 z-40 pointer-events-auto'
+          ? `fixed w-full bg-transparent text-[#3d3d3d] flex justify-center px-4 py-4 z-40 pointer-events-auto transition-all duration-300 ${
+              isSlidebarOpen ? 'lg:left-64 xl:left-64 lg:w-[calc(100%-16rem)] xl:w-[calc(100%-16rem)]' : 'left-0'
+            }`
           : 'w-full text-[#3d3d3d]'
       }
       style={isFixed ? { bottom: `${offsetBottom}px` } : undefined}
     >
       <div className={
-        isFixed 
-          ? 'w-full max-w-6xl lg:max-w-4xl xl:max-w-5xl mx-auto flex flex-col gap-3' 
+        isFixed
+          ? 'w-full max-w-6xl lg:max-w-4xl xl:max-w-5xl mx-auto flex flex-col gap-3'
           : 'w-full flex flex-col gap-3'
       }>
         {/* Image Preview - Shows above input when image is selected */}
@@ -262,21 +266,21 @@ function Input({
             <input
               type="text"
               placeholder={
-                isLoading 
-                  ? 'AI is responding...' 
-                  : uploadedImage 
-                    ? 'Add description for plant analysis...' 
+                isLoading
+                  ? 'AI is responding...'
+                  : uploadedImage
+                    ? 'Add description for plant analysis...'
                     : 'Research things type here...'
               }
-              className={`w-full border border-gray-500 rounded-full pl-15 pr-16 py-3 lg:py-4 xl:py-5 focus:outline-none focus:ring-2 focus:ring-[#b5b35c] shadow bg-white transition-opacity ${
+              className={`w-full border border-gray-500 rounded-full pl-14 pr-14 py-4 lg:py-4 xl:py-5 focus:outline-none focus:ring-2 focus:ring-[#b5b35c] shadow-md bg-white transition-opacity ${
                 isLoading ? 'opacity-60' : ''
               }`}
               value={value}
               onChange={handleInputChange}
               autoFocus={autoFocus}
               disabled={isUploading}
-              style={{ 
-                fontFamily: 'playfair-display-500, "Playfair Display", serif' 
+              style={{
+                fontFamily: 'playfair-display-500, "Playfair Display", serif'
               }}
             />
 

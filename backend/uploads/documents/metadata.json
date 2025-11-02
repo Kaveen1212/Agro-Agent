@@ -1,11 +1,22 @@
 [
   {
+    "id": 1,
+    "filename": "January 2025 Sales.xlsx",
+    "stored_filename": "January 2025 Sales_20251010_001320.xlsx",
+    "path": "/uploads/documents/January 2025 Sales_20251010_001320.xlsx",
+    "upload_date": "2025-10-10T00:13:28.382593",
+    "user_id": "user_05fd8d4e",
+    "size": 83412,
+    "type": "excel"
+  },
+  {
     "id": 2,
     "filename": "Sri_Lankan_Plant_Diseases_Guide.pdf",
-    "stored_filename": "Sri_Lankan_Plant_Diseases_Guide_20251008_203414.pdf",
-    "path": "/uploads/documents/Sri_Lankan_Plant_Diseases_Guide_20251008_203414.pdf",
-    "upload_date": "2025-10-08T20:34:18.158298",
+    "stored_filename": "Sri_Lankan_Plant_Diseases_Guide_20251010_001833.pdf",
+    "path": "/uploads/documents/Sri_Lankan_Plant_Diseases_Guide_20251010_001833.pdf",
+    "upload_date": "2025-10-10T00:18:39.160204",
     "user_id": "user_05fd8d4e",
-    "size": 4325
+    "size": 4325,
+    "type": "pdf"
   }
 ]

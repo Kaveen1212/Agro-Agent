@@ -52,22 +52,35 @@ function Input({ onSend, placement = 'fixed', autoFocus = false, offsetBottom = 
         if (filePayload.type === 'pdf') {
           const formData = new FormData()
           formData.append('file', filePayload.file)
-          const res = await fetch(`${API_BASE}/api/upload_pdf`, { 
-            method: 'POST', 
-            body: formData 
+          const res = await fetch(`${API_BASE}/api/upload_pdf`, {
+            method: 'POST',
+            body: formData
           })
           const data = res.ok ? await res.json() : null
-          await onFileUpload?.({ 
-            type: 'pdf', 
-            name: filePayload.name, 
-            server: data 
+          await onFileUpload?.({
+            type: 'pdf',
+            name: filePayload.name,
+            server: data
+          })
+        } else if (filePayload.type === 'excel') {
+          const formData = new FormData()
+          formData.append('file', filePayload.file)
+          const res = await fetch(`${API_BASE}/api/upload_xlsx`, {
+            method: 'POST',
+            body: formData
+          })
+          const data = res.ok ? await res.json() : null
+          await onFileUpload?.({
+            type: 'excel',
+            name: filePayload.name,
+            server: data
           })
         } else {
           // text / markdown
-          await onFileUpload?.({ 
-            type: 'text', 
-            name: filePayload.name, 
-            content: filePayload.content 
+          await onFileUpload?.({
+            type: 'text',
+            name: filePayload.name,
+            content: filePayload.content
           })
         }
         setPendingFile(null)
@@ -105,6 +118,10 @@ function Input({ onSend, placement = 'fixed', autoFocus = false, offsetBottom = 
 
     const id = Date.now() + Math.random()
     const isPdf = file.type === 'application/pdf' || file.name?.toLowerCase().endsWith('.pdf')
+    const isExcel = file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
+                    file.type === 'application/vnd.ms-excel' ||
+                    file.name?.toLowerCase().endsWith('.xlsx') ||
+                    file.name?.toLowerCase().endsWith('.xls')
 
     try {
       if (isPdf) {
@@ -117,11 +134,27 @@ function Input({ onSend, placement = 'fixed', autoFocus = false, offsetBottom = 
           server: null,
         }
         setUploadedFiles((prev) => [...prev, item])
-        setPendingFile({ 
-          id, 
-          file, 
-          name: file.name, 
-          type: 'pdf' 
+        setPendingFile({
+          id,
+          file,
+          name: file.name,
+          type: 'pdf'
+        })
+      } else if (isExcel) {
+        // For Excel files: save pending file and show in UI
+        const item = {
+          id,
+          name: file.name,
+          size: file.size,
+          type: 'excel',
+          server: null,
+        }
+        setUploadedFiles((prev) => [...prev, item])
+        setPendingFile({
+          id,
+          file,
+          name: file.name,
+          type: 'excel'
         })
       } else {
         // For text/markdown: read locally and prefill textarea
@@ -162,8 +195,8 @@ function Input({ onSend, placement = 'fixed', autoFocus = false, offsetBottom = 
   }
 
   const containerClass = uploadedFiles.length === 0
-    ? 'w-full bg-[#303030] border border-gray-700 rounded-full shadow-md p-3 flex items-center gap-3'
-    : 'w-full bg-[#303030] border border-gray-700 rounded-3xl shadow-md p-3 flex flex-col gap-3'
+    ? 'w-full bg-[#303030] border border-gray-700 rounded-full shadow-md p-2 lg:p-2 xl:p-3 flex items-center gap-3'
+    : 'w-full bg-[#303030] border border-gray-700 rounded-3xl shadow-md p-2 lg:p-2 xl:p-3 flex flex-col gap-3'
 
   return (
     <div
@@ -203,12 +236,12 @@ function Input({ onSend, placement = 'fixed', autoFocus = false, offsetBottom = 
           {/* Bottom row: input area */}
           <div className='w-full flex items-center gap-3'>
             <label className={`flex items-center justify-center w-8 h-8 rounded-full bg-transparent text-gray-300 shrink-0 ${isDisabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
-              <input 
-                type="file" 
-                className="hidden" 
-                onChange={handleFileChange} 
-                disabled={isDisabled} 
-                accept=".pdf,.txt,.md,.doc,.docx"
+              <input
+                type="file"
+                className="hidden"
+                onChange={handleFileChange}
+                disabled={isDisabled}
+                accept=".pdf,.txt,.md,.doc,.docx,.xlsx,.xls"
               />
               <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
                 <path d="M9.33496 16.5V10.665H3.5C3.13273 10.665 2.83496 10.3673 2.83496 10C2.83496 9.63273 3.13273 9.33496 3.5 9.33496H9.33496V3.5C9.33496 3.13273 9.63273 2.83496 10 2.83496C10.3673 2.83496 10.665 3.13273 10.665 3.5V9.33496H16.5C16.8673 9.33496 17.165 9.63273 17.165 10C17.165 10.3673 16.8673 10.665 16.5 10.665H10.665V16.5C10.665 16.8673 10.3673 17.165 10 17.165C9.63273 17.165 9.33496 16.8673 9.33496 16.5Z" />
