@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'Brier';
+  src: url('/fonts/Brier-Bold.woff2') format('woff2'),
+       url('/fonts/Brier-Bold.otf') format('opentype');
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+
 ::selection { background: #b5b35c; color: #fff5e3; }
 ::-moz-selection { background: #b5b35c; color: #fff5e3; }
 
@@ -42,6 +51,14 @@ textarea::-moz-selection { background: #b5b35c; color: #fff5e3; }
   font-family: 'Patrick Hand', ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
 }
 
+.font-bree-serif {
+  font-family: 'Bree Serif', serif;
+}
+
+.font-brier {
+  font-family: 'Brier', serif;
+}
+
 
 .playfair-display-400 {
   font-family: "Playfair Display", serif;
@@ -78,4 +95,39 @@ textarea::-moz-selection { background: #b5b35c; color: #fff5e3; }
   font-optical-sizing: auto;
   font-weight: 900;
   font-style: normal;
+}
+
+/* Liquid Glass Glowing Animation */
+@keyframes glow {
+  0%, 100% {
+    box-shadow:
+      0 0 20px rgba(16, 185, 129, 0.3),
+      0 0 40px rgba(16, 185, 129, 0.2),
+      0 0 60px rgba(16, 185, 129, 0.1),
+      inset 0 0 20px rgba(16, 185, 129, 0.05);
+  }
+  50% {
+    box-shadow:
+      0 0 30px rgba(16, 185, 129, 0.4),
+      0 0 60px rgba(16, 185, 129, 0.3),
+      0 0 90px rgba(16, 185, 129, 0.2),
+      inset 0 0 30px rgba(16, 185, 129, 0.1);
+  }
+}
+
+@keyframes pulse-slow {
+  0%, 100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+.animate-glow {
+  animation: glow 3s ease-in-out infinite;
+}
+
+.animate-pulse-slow {
+  animation: pulse-slow 4s ease-in-out infinite;
 }

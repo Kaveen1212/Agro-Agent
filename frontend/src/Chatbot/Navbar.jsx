@@ -25,14 +25,27 @@ function Navbar({ onNewChat, user, isSlidebarOpen }) {
       </h1>
 
       {/* Right Navigation - Fixed position */}
-          <div className="absolute right-5 flex items-center gap-4 md:gap-6">
+          <div className="absolute right-5 flex items-center md:gap-6">
             {user ? (
-              <button
-                onClick={() => navigate('/admin')}
-                className="text-[#fffaef] hover:text-gray-900 transition-colors bg-[#6C7C59] px-6 py-2 rounded-full shadow-md hover:opacity-90 focus:outline-none cursor-pointer"
-              >
-                Admin
-              </button>
+              <select 
+  name="admin" 
+  id="admin" 
+  className=' text-black  ' 
+  defaultValue="select"
+  onChange={(e) => {
+    if (e.target.value === 'admin') {
+      navigate('/admin');
+    } else if (e.target.value === 'user') {
+      navigate('/greenhouse');
+    }
+    // Reset the select to default after navigation
+    e.target.value = 'select';
+  }} 
+>
+  <option value="select" className="bg-[#2d2d30] text-white">Select Dashboard</option>
+  <option value="admin" className="bg-[#2d2d30] text-white hover:bg-[#3d3d40]">Admin</option>
+  <option value="user" className="bg-[#2d2d30] text-white hover:bg-[#3d3d40]">Green House</option>
+</select>
             ) : (
               <Link to="/login" className="text-[#fffaef] hover:text-gray-900 transition-colors bg-[#6C7C59] px-6 py-2 rounded-full shadow-md hover:opacity-90 focus:outline-none cursor-pointer">
                 Login
