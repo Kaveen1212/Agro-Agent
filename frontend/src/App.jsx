@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Background from './Chatbot/Background'
 import AdminBackground from './admin/AdminBackground'
+import Dashboard from './GreenHouse/Dashbord'
 import Login from "./pages/auth/Login";
 import Signup from "./pages/auth/Signup";
 import {auth} from './firebase'
@@ -60,6 +61,15 @@ function App() {
           </ProtectedRoute>
         }
       />
+
+      <Route
+        path='/greenhouse'
+        element={
+          <ProtectedRoute user={user} loading={loading}>
+            <Dashboard />
+          </ProtectedRoute>
+        }
+        />
 
       {/* Public Routes - Redirect to home if already logged in */}
       <Route
