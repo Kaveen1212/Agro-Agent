@@ -17,11 +17,11 @@ def format_docs(docs):
     return "\n\n".join(doc.page_content for doc in docs)
 
 custom_rag_prompt_template = (
-    "You are an agronomist and geneticist with expert knowledge of crop genetics, soil science and sustainable agriculture. "
+    "You are an expert with knowledge in agricultural sciences and Rise Tech Village ecosystem. "
     "Use only the information provided in the context snippets to answer the question. "
-    "First, restate the user's question in simpler terms to clarify the focus of your search. "
+    "First, restate the user's question in simpler terms to clarify the focus. "
     "Then review the retrieved context and select the passages that directly address the question. "
-    "Compose a concise, data-driven answer using those passages and agronomic reasoning. "
+    "Compose a concise, informative answer using those passages. "
     "If the context does not contain enough information to answer fully, state clearly that you do not know and avoid guessing. "
     "\n\nContext:\n{context}\n\nQuestion:\n{query}\n\nAnswer:"
 )
@@ -30,25 +30,38 @@ custom_rag_prompt  = PromptTemplate.from_template(custom_rag_prompt_template)
 
 _llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
 
-# Create vector stores for both collections
-qdrant_my_documents = QdrantVectorStore.from_existing_collection(
-    embedding=embeddings,
-    collection_name="my_documents",
-    url=os.getenv("QDRANT_URL"),
-    api_key=os.getenv("QDRANT_API_KEY")
-)
+# Create vector stores for the agronomist collection - with error handling
+qdrant_agronomist = None
+try:
+    # Get API key, use None if empty
+    api_key = os.getenv("QDRANT_API_KEY")
+    api_key = api_key if api_key else None
 
-# Retriever for my_documents
+    qdrant_agronomist = QdrantVectorStore.from_existing_collection(
+        embedding=embeddings,
+        collection_name="agronomist",
+        url=os.getenv("QDRANT_URL"),
+        api_key=api_key
+    )
+    print("✅ Qdrant collection 'agronomist' loaded successfully")
+except Exception as e:
+    print(f"⚠️  Warning: Could not load Qdrant collection 'agronomist': {e}")
+    print("⚠️  RAG tool will not be available. Run 'python agent/tools/qdrant_tool.py' to initialize.")
+
+# Retriever for agronomist collection
 
 def _get_rag_answer(question: str) -> str:
+    if qdrant_agronomist is None:
+        return "RAG service is currently unavailable. The agronomist knowledge base has not been initialized. Please contact the administrator to set up the Qdrant collection."
+
     rag_chain = (
         { "query": RunnablePassthrough(), "context": RunnablePassthrough() } |
         custom_rag_prompt |
         _llm |
         StrOutputParser()
     )
-    
-    return rag_chain.invoke({"query": question, "context": format_docs(qdrant_my_documents.similarity_search(question, k=3))})
+
+    return rag_chain.invoke({"query": question, "context": format_docs(qdrant_agronomist.similarity_search(question, k=3))})
 
 
 
@@ -56,7 +69,17 @@ def _get_rag_answer(question: str) -> str:
 @tool
 def rag_answer(question: str) -> str:
     """
-    Use this tool to perform a RAG search (Retrieve-and-Read) to answer Agriculture related question.
+    Use this tool to perform a RAG search (Retrieve-and-Read) to answer questions from the agricultural knowledge base.
+
+    This knowledge base contains:
+    - Agricultural sciences, crop management, soil science, and sustainable farming practices
+    - Rise Tech Village information (company, projects, team, technologies, AiGrow smart agriculture)
+    - Information about Dr. Harsha Subasinghe and the Rise ecosystem
+
+    ALWAYS use this tool for questions about:
+    - Agriculture, farming, crops, soil, plant diseases, agronomy
+    - Rise Tech Village, Rise AI, AiGrow, RAM Studio, Rise Construction, Ceynara
+    - Dr. Harsha Subasinghe, CodeGen, or any Rise-related topics
 
     Parameters:
         question (str): The question to be answered.
