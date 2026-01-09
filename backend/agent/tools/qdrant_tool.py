@@ -7,14 +7,11 @@ import os
 from pathlib import Path
 
 
-# Prefer the community loader (new location). Fall back to langchain.document_loaders if needed.
+# Use simple TextLoader for better compatibility
 try:
-    from langchain_community.document_loaders import UnstructuredMarkdownLoader, TextLoader
-    unstructured_loader_available = True
+    from langchain_community.document_loaders import TextLoader
 except Exception:
-    # langchain_community not available; fall back to older imports
-    from langchain.document_loaders import TextLoader, UnstructuredMarkdownLoader
-    unstructured_loader_available = True if UnstructuredMarkdownLoader is not None else False
+    from langchain.document_loaders import TextLoader
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_qdrant import QdrantVectorStore
@@ -24,7 +21,8 @@ load_dotenv()
 
 qdrant_url = os.getenv("QDRANT_URL")
 qdrant_api_key = os.getenv("QDRANT_API_KEY")
-
+# Use None if API key is empty (for local Qdrant)
+qdrant_api_key = qdrant_api_key if qdrant_api_key else None
 
 embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
 
@@ -33,28 +31,25 @@ splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
 BASE_DIR = Path(__file__).resolve().parents[2]
 markdown_path = BASE_DIR / "rise_tech_village.md"
 
-print (markdown_path)
+print(f"Loading document from: {markdown_path}")
 
-
-
-if unstructured_loader_available and UnstructuredMarkdownLoader is not None:
-    try:
-        loader = UnstructuredMarkdownLoader(str(markdown_path))
-    except ModuleNotFoundError:
-        loader = TextLoader(str(markdown_path), encoding="utf-8")
-else:
-    loader = TextLoader(str(markdown_path), encoding="utf-8")
+# Use TextLoader for better compatibility - works with all text-based formats including markdown
+loader = TextLoader(str(markdown_path), encoding="utf-8")
 
 data = loader.load()
 
 documents = splitter.split_documents(data)
 
 
+print(f"Creating Qdrant collection 'agronomist' with {len(documents)} document chunks...")
+
 qdrant = QdrantVectorStore.from_documents(
-        documents=documents,
-            embedding=embeddings,
-                url=qdrant_url,
-                    prefer_grpc=True,
-                        api_key=qdrant_api_key,
-                            collection_name="my_documents",
-                            )
+    documents=documents,
+    embedding=embeddings,
+    url=qdrant_url,
+    prefer_grpc=False,  # Use HTTP instead of gRPC for better compatibility
+    api_key=qdrant_api_key,
+    collection_name="agronomist",
+)
+
+print(f"✅ Successfully created Qdrant collection 'agronomist' with {len(documents)} chunks")

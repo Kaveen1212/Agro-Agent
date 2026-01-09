@@ -45,6 +45,13 @@ function Input({
 
   const handleSubmit = async (e) => {
     e && e.preventDefault && e.preventDefault();
+
+    // REQUIRED: User must provide text input when uploading an image
+    if (uploadedImage && !value.trim()) {
+      alert('Please enter a question or description about the plant image before sending.');
+      return;
+    }
+
     if (!value.trim() && !uploadedImage) return;
 
     try {
@@ -53,7 +60,7 @@ function Input({
       // If there's an image selected but not yet uploaded, upload it now
       if (uploadedImage && !uploadedData) {
         setUploadStatus('uploading');
-        const description = value.trim() || 'Please analyze this plant image and identify any diseases or health issues.';
+        const description = value.trim(); // Pass user's text directly (now guaranteed to have value)
         const result = await uploadImage(uploadedImage.file, description);
 
         // attach returned data to state
@@ -89,8 +96,8 @@ function Input({
           } : null
         };
 
-        // Just send the user's text (or default message for image)
-        const userMessage = value.trim() || 'Please analyze this plant image.';
+        // Send the user's text directly (can be empty)
+        const userMessage = value.trim();
         onSend(userMessage, uploadedData, messageData);
       }
 
@@ -269,7 +276,7 @@ function Input({
                 isLoading
                   ? 'AI is responding...'
                   : uploadedImage
-                    ? 'Add description for plant analysis...'
+                    ? 'Enter your question about this plant (required)...'
                     : 'Research things type here...'
               }
               className={`w-full border border-gray-500 rounded-full pl-14 pr-14 py-4 lg:py-4 xl:py-5 focus:outline-none focus:ring-2 focus:ring-[#b5b35c] shadow-md bg-white transition-opacity ${
@@ -320,9 +327,9 @@ function Input({
               <button
                 type="submit"
                 aria-label="Send message"
-                disabled={( !hasText && !uploadedImage ) || isUploading}
+                disabled={!hasText || isUploading}
                 className={`absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full w-8 h-8 lg:w-10 lg:h-10 xl:w-10 xl:h-10 transition-all duration-200 ${
-                  (!hasText && !uploadedImage) || isUploading
+                  !hasText || isUploading
                     ? 'bg-gray-400 text-gray-600 cursor-not-allowed opacity-50'
                     : 'bg-[#676767] text-white cursor-pointer hover:bg-[#555] active:scale-95'
                 }`}

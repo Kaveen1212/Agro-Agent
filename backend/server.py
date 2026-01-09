@@ -629,10 +629,10 @@ async def upload_image(file: UploadFile = File(...), description: str = ""):
         # Analyze with OpenAI Vision API
         try:
             from agent.tools.plant_disease import analyze_plant_image_direct
-            
-            # Create detailed question for analysis
-            question = f"Please analyze this plant image. {description if description else 'Identify the plant species and check for any diseases, pests, or health issues. Provide detailed treatment recommendations.'}"
-            
+
+            # Append "with this image" to user's question
+            question = f"{description} with this image"
+
             analysis = analyze_plant_image_direct(final_image_path, question)
             
             new_plant["analysis_response"] = analysis
@@ -716,11 +716,8 @@ async def analyze_plant(file: UploadFile = File(...), question: str = ""):
     try:
         # Call OpenAI Vision analyzer
         from agent.tools.plant_disease import analyze_plant_image_direct
-        
-        # Use user's question or default prompt
-        if not question or question.strip() == "":
-            question = "Please analyze this plant image. Identify the plant species and check for any diseases, pests, or health issues. Provide detailed treatment recommendations."
-        
+
+        # Use user's question directly (no fallback)
         analysis = analyze_plant_image_direct(tmp_path, question)
         
         # Get the analysis text

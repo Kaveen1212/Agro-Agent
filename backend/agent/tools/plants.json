@@ -174,5 +174,51 @@
       "user_question": "Please analyze this plant image. What is this",
       "_summary": "This is an image of a Cosmos flower, likely Cosmos sulphureus, known for its bright orange or yellow blooms.\n### Plant Identification:\n- **Species**: Cosmos sulphureus\n- **Confidence Level**: High"
     }
+  },
+  {
+    "id": 12,
+    "name": "tomato 1.png",
+    "description": "what is this image",
+    "image_path": "uploads\\plants\\plant_12_20251217_164841.png",
+    "upload_date": "2025-12-17T16:48:41.648437",
+    "user_id": "user_9e449840",
+    "analysis_response": {
+      "analysis": "### Plant Identification\n- **Species**: Tomato (Solanum lycopersicum)\n- **Confidence Level**: 95%\n\n### Health Assessment\n- The plant appears healthy. The leaves are green without visible signs of wilting or disease, and the tomatoes are developing well with a vibrant color.\n\n### Care Instructions\n- **Watering**: Consistent moisture is needed; water deeply but infrequently to encourage deep root growth.\n- **Sunlight**: Requires full sun (6-8 hours of direct sunlight per day).\n- **Soil Requirements**: Well-drained, fertile soil rich in organic matter. pH level between 6.0 and 6.8 is ideal.\n\n### General Tips\n- **Pruning**: Remove lower leaves to prevent disease.\n- **Support**: Use stakes or cages to support the plant as it grows.\n- **Fertilization**: Use a balanced fertilizer every 4-6 weeks during the growing season.",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 1136,
+      "image_path": "uploads\\plants\\plant_12_20251217_164841.png",
+      "user_question": "what is this image",
+      "_summary": "### Plant Identification\n- **Species**: Tomato (Solanum lycopersicum)\n- **Confidence Level**: 95%\n### Health Assessment"
+    }
+  },
+  {
+    "id": 13,
+    "name": "tomato 1.png",
+    "description": "what is this",
+    "image_path": "uploads\\plants\\plant_13_20251218_101425.png",
+    "upload_date": "2025-12-18T10:14:25.270742",
+    "user_id": "user_9e449840",
+    "analysis_response": {
+      "analysis": "### Plant Identification\n- **Species**: Tomato (Solanum lycopersicum)\n- **Confidence Level**: High\n\n### Health Assessment\n- **Condition**: The plant appears healthy. The fruit is well-formed and vibrant, indicating good growth conditions. Leaves look healthy without visible signs of disease.\n\n### Disease Detection\n- **Name**: No disease detected based on the image.\n- **Confidence**: N/A\n- **Description and Symptoms**: N/A\n\n### Treatment\n- **Biological/Organic Options**: Maintain regular monitoring and use neem oil or insecticidal soap if pests appear.\n- **Chemical Options**: Use fungicides only if diseases like blight appear, following label instructions.\n- **Prevention Methods**: Ensure good air circulation, avoid overhead watering, and rotate crops to prevent soil-borne diseases.\n\n### Care Instructions\n- **Watering**: Keep the soil consistently moist but not waterlogged. Water at the base to prevent leaf diseases.\n- **Sunlight**: Requires full sun, at least 6-8 hours a day.\n- **Soil Requirements**: Prefers well-draining, nutrient-rich soil with a pH of 6.0 to 6.8. Regularly amend with compost or organic matter.\n\nBy following these guidelines, you can maintain healthy tomato plants and enjoy a productive harvest.",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 1160,
+      "image_path": "uploads\\plants\\plant_13_20251218_101425.png",
+      "user_question": "what is this with this image"
+    }
+  },
+  {
+    "id": 14,
+    "name": "tomato 1.png",
+    "description": "what is this ",
+    "image_path": "uploads\\plants\\plant_14_20251218_130001.png",
+    "upload_date": "2025-12-18T13:00:01.329799",
+    "user_id": "user_9e449840",
+    "analysis_response": {
+      "analysis": "### Plant Identification\n- **Species**: Tomato (Solanum lycopersicum)\n- **Confidence Level**: High\n\n### Health Assessment\n- **Status**: Appears healthy\n- **Indicators**: Vibrant, glossy leaves and well-formed fruit with consistent coloration.\n\n### Disease Detection\n- **Disease**: No visible signs of disease.\n- **Description**: Fruits and leaves appear free of spots, discoloration, or wilting.\n\n### Treatment\n- **Biological/Organic Options**: Regularly introduce beneficial insects like ladybugs to control pests naturally.\n- **Chemical Options**: If needed, use copper-based fungicides for fungal issues.\n- **Prevention Methods**: Ensure good air circulation, rotate crops, and avoid overhead watering to minimize disease risk.\n\n### Care Instructions\n- **Watering**: Water deeply and consistently, allowing the soil to dry slightly between waterings.\n- **Sunlight**: Requires full sunlight; at least 6-8 hours a day.\n- **Soil Requirements**: Prefers well-draining, fertile soil rich in organic matter. Maintain a pH of 6.0 to 6.8.\n\nConsistent monitoring and maintenance will help ensure a healthy tomato plant.",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 1135,
+      "image_path": "uploads\\plants\\plant_14_20251218_130001.png",
+      "user_question": "what is this  with this image"
+    }
   }
 ]
