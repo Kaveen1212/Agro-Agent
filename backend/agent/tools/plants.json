@@ -220,5 +220,35 @@
       "image_path": "uploads\\plants\\plant_14_20251218_130001.png",
       "user_question": "what is this  with this image"
     }
+  },
+  {
+    "id": 15,
+    "name": "IMG_20251212_151450.jpg",
+    "description": "Whats this",
+    "image_path": "uploads\\plants\\plant_15_20260109_202923.jpg",
+    "upload_date": "2026-01-09T20:29:23.980736",
+    "user_id": "user_9e449840",
+    "analysis_response": {
+      "analysis": "The image shows a small natural water body or pond with surrounding vegetation. Here's a detailed analysis:\n\n1. **Plant Identification**: \n   - The area has various grasses and shrubs. Specific identification isn't possible from this image alone. \n\n2. **Health Assessment**: \n   - The plants appear generally healthy, with no obvious signs of disease like discoloration or wilting.\n\n3. **Disease Detection**: \n   - No visible signs of plant disease.\n\n4. **Treatment & Prevention**:\n   - **Biological/Organic Options**: Encourage beneficial insects and use natural fertilizers to maintain plant health.\n   - **Chemical Options**: Only apply if specific pests or diseases are identified; follow local guidelines.\n   - **Prevention**: Maintain good drainage and avoid water stagnation to prevent plant diseases. Regularly monitor for pests.\n\n5. **Care Instructions**:\n   - **Watering**: Ensure adequate water supply but avoid waterlogging.\n   - **Sunlight**: Most grasses and shrubs prefer full to partial sunlight.\n   - **Soil Requirements**: Well-draining soil is ideal. Make sure the soil has adequate nutrients by using compost or organic matter.\n\nFor specific plant care, further identification would be necessary.",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 1130,
+      "image_path": "uploads\\plants\\plant_15_20260109_202923.jpg",
+      "user_question": "Whats this with this image"
+    }
+  },
+  {
+    "id": 16,
+    "name": "239875.jpg",
+    "description": "Has it got algae",
+    "image_path": "uploads\\plants\\plant_16_20260110_065734.jpg",
+    "upload_date": "2026-01-10T06:57:34.226440",
+    "user_id": "user_9e449840",
+    "analysis_response": {
+      "analysis": "The water in the image appears to have a green tint, which can indicate the presence of algae. Here are some steps to address it:\n\n### Algae Detection and Treatment\n\n1. **Identification**:\n   - **Type**: Likely green algae due to the water's color.\n\n2. **Treatment**:\n   - **Biological/Organic**:\n     - Use a pool skimmer to remove any visible algae.\n     - Introduce algaecides that are safe for the environment.\n     - Use a pool cover to limit sunlight exposure, which promotes algae growth.\n   - **Chemical**:\n     - Shock the pool with chlorine to kill algae.\n     - Adjust pH and alkalinity levels to optimal ranges (pH 7.2-7.6).\n     - Use a clarifier to help your filter remove dead algae.\n\n3. **Prevention**:\n   - Maintain a regular cleaning schedule.\n   - Ensure proper filtration and circulation.\n   - Regularly test water chemistry and adjust as needed.\n   - Keep pool surfaces clean to prevent algae from adhering.\n\n### Additional Care Instructions\n\n- **Filtration**: Run the pool filter for 8-12 hours daily to maintain water clarity.\n- **Water Testing**: Test the water at least once a week to monitor chlorine, pH, and alkalinity levels.\n- **Maintenance**: Regularly brush pool walls and vacuum to remove debris and prevent algae growth.\n\nImplementing these steps should help manage and prevent algae in the pool.",
+      "model": "gpt-4o-2024-08-06",
+      "tokens_used": 1188,
+      "image_path": "uploads\\plants\\plant_16_20260110_065734.jpg",
+      "user_question": "Has it got algae with this image"
+    }
   }
 ]

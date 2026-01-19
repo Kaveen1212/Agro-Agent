@@ -19,6 +19,7 @@ function Background({ user }) {
   const [currentChatId, setCurrentChatId] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
   const [isLoadingHistory, setIsLoadingHistory] = useState(false)
+  const [isContinuousVoiceMode, setIsContinuousVoiceMode] = useState(false)
 
   // Load chat history from Firestore when user logs in
   useEffect(() => {
@@ -421,16 +422,38 @@ function Background({ user }) {
               Welcome To The Agronomists Agent
             </h1>
             <div className='mt-5 w-full max-w-5xl lg:max-w-4xl xl:max-w-5xl'>
-              <Input onSend={handleSend} onStop={handleStop} placement='inline' autoFocus />
+              <Input
+                onSend={handleSend}
+                onStop={handleStop}
+                placement='inline'
+                autoFocus
+                isContinuousVoiceMode={isContinuousVoiceMode}
+                setIsContinuousVoiceMode={setIsContinuousVoiceMode}
+              />
             </div>
           </div>
         </div>
       ) : (
         <>
           <div className='flex-1 overflow-y-auto px-0 lg:px-10 xl:px-10 mt-10' id='messages'>
-            <ChatBody messages={messages} previousMessages={previousMessages} isLoading={isLoading} onStop={handleStop} />
+            <ChatBody
+              messages={messages}
+              previousMessages={previousMessages}
+              isLoading={isLoading}
+              onStop={handleStop}
+              isContinuousVoiceMode={isContinuousVoiceMode}
+            />
           </div>
-          <Input onSend={handleSend} onStop={handleStop} placement='fixed' offsetBottom={FOOTER_H - 35} isLoading={isLoading} isSlidebarOpen={sidebarOpen} />
+          <Input
+            onSend={handleSend}
+            onStop={handleStop}
+            placement='fixed'
+            offsetBottom={FOOTER_H - 35}
+            isLoading={isLoading}
+            isSlidebarOpen={sidebarOpen}
+            isContinuousVoiceMode={isContinuousVoiceMode}
+            setIsContinuousVoiceMode={setIsContinuousVoiceMode}
+          />
         </>
       )}
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { API_URL } from '../config'
 
 function Input({
@@ -9,11 +9,31 @@ function Input({
   autoFocus = false,
   offsetBottom = 0,
   isLoading = false,
-  isSlidebarOpen = false
+  isSlidebarOpen = false,
+  isContinuousVoiceMode = false,
+  setIsContinuousVoiceMode
 }) {
   const [value, setValue] = useState('');
   const [uploadedImage, setUploadedImage] = useState(null);
   const [uploadStatus, setUploadStatus] = useState(null); // Track upload status
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingTime, setRecordingTime] = useState(0);
+  const [audioLevel, setAudioLevel] = useState(0);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isPlayingResponse, setIsPlayingResponse] = useState(false);
+
+  const audioPlayerRef = useRef(null);
+  const shouldContinueProcessingRef = useRef(false); // Flag to track if voice interface is active
+
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
+  const audioContextRef = useRef(null);
+  const analyserRef = useRef(null);
+  const animationFrameRef = useRef(null);
+  const timerRef = useRef(null);
+  const silenceTimeoutRef = useRef(null);
+  const lastSoundTimeRef = useRef(Date.now());
+
   const isFixed = placement === 'fixed';
   const hasText = value.trim().length > 0;
   const isDisabled = isLoading;
@@ -161,6 +181,365 @@ function Input({
     document.getElementById('file-input').click();
   };
 
+  // Voice Recording Functions with Auto-Detection
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+      // Create MediaRecorder
+      mediaRecorderRef.current = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+
+      // Setup audio visualization
+      audioContextRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      analyserRef.current = audioContextRef.current.createAnalyser();
+      const source = audioContextRef.current.createMediaStreamSource(stream);
+      source.connect(analyserRef.current);
+      analyserRef.current.fftSize = 256;
+
+      lastSoundTimeRef.current = Date.now();
+
+      // Visualize audio level and detect silence
+      const SILENCE_THRESHOLD = 10; // Adjust this value (0-255)
+      const SILENCE_DURATION = 2000; // 2 seconds of silence to auto-stop
+
+      const visualize = () => {
+        const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
+        analyserRef.current.getByteFrequencyData(dataArray);
+        const average = dataArray.reduce((a, b) => a + b) / dataArray.length;
+        setAudioLevel(average);
+
+        // Check for silence
+        if (average > SILENCE_THRESHOLD) {
+          lastSoundTimeRef.current = Date.now();
+
+          // Clear any pending silence timeout
+          if (silenceTimeoutRef.current) {
+            clearTimeout(silenceTimeoutRef.current);
+            silenceTimeoutRef.current = null;
+          }
+        } else {
+          // Sound is below threshold (silence)
+          const silenceDuration = Date.now() - lastSoundTimeRef.current;
+
+          // If we haven't set a timeout yet and we've been silent for a bit
+          if (!silenceTimeoutRef.current && silenceDuration > 500) {
+            silenceTimeoutRef.current = setTimeout(() => {
+              console.log('Auto-stopping due to silence...');
+              stopRecording();
+            }, SILENCE_DURATION);
+          }
+        }
+
+        animationFrameRef.current = requestAnimationFrame(visualize);
+      };
+      visualize();
+
+      mediaRecorderRef.current.ondataavailable = (event) => {
+        audioChunksRef.current.push(event.data);
+      };
+
+      mediaRecorderRef.current.onstop = async () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+
+        console.log('Recording stopped. Audio blob size:', audioBlob.size);
+
+        // Check if we actually recorded something
+        if (audioBlob.size < 100) {
+          alert('No audio was recorded. Please try again and speak into your microphone.');
+          setIsRecording(false);
+          setIsProcessing(false);
+          stream.getTracks().forEach(track => track.stop());
+          if (animationFrameRef.current) {
+            cancelAnimationFrame(animationFrameRef.current);
+          }
+          if (audioContextRef.current) {
+            audioContextRef.current.close();
+          }
+          return;
+        }
+
+        // Convert audio to text
+        await convertAudioToText(audioBlob);
+
+        // Cleanup
+        stream.getTracks().forEach(track => track.stop());
+        if (animationFrameRef.current) {
+          cancelAnimationFrame(animationFrameRef.current);
+        }
+        if (audioContextRef.current) {
+          audioContextRef.current.close();
+        }
+      };
+
+      mediaRecorderRef.current.start();
+      shouldContinueProcessingRef.current = true; // Enable processing for voice interface
+      setIsRecording(true);
+      setIsContinuousVoiceMode(true); // Enable continuous conversation mode
+      setRecordingTime(0);
+
+      // Start timer
+      timerRef.current = setInterval(() => {
+        setRecordingTime(prev => prev + 1);
+      }, 1000);
+
+    } catch (error) {
+      console.error('Error accessing microphone:', error);
+      alert('Failed to access microphone. Please check your permissions.');
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+      mediaRecorderRef.current.stop();
+      setIsProcessing(true);
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+      }
+      if (silenceTimeoutRef.current) {
+        clearTimeout(silenceTimeoutRef.current);
+        silenceTimeoutRef.current = null;
+      }
+    }
+  };
+
+  const cancelRecording = () => {
+    // Set flag to stop all processing immediately
+    shouldContinueProcessingRef.current = false;
+
+    // Stop everything when closing voice interface
+    if (mediaRecorderRef.current) {
+      if (mediaRecorderRef.current.state === 'recording') {
+        mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+      }
+    }
+
+    // Stop all voice activities
+    setIsRecording(false);
+    setIsProcessing(false);
+    setIsPlayingResponse(false); // Stop playing response
+    setRecordingTime(0);
+
+    // Clear all timers
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+    }
+    if (silenceTimeoutRef.current) {
+      clearTimeout(silenceTimeoutRef.current);
+      silenceTimeoutRef.current = null;
+    }
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+    }
+
+    // Close audio context
+    if (audioContextRef.current) {
+      audioContextRef.current.close();
+    }
+
+    // Stop audio playback immediately
+    if (audioPlayerRef.current) {
+      audioPlayerRef.current.pause();
+      audioPlayerRef.current.currentTime = 0;
+      audioPlayerRef.current = null;
+    }
+
+    // Disable continuous voice mode
+    setIsContinuousVoiceMode(false);
+  };
+
+  // New function to stop speaking immediately
+  const stopSpeaking = () => {
+    if (audioPlayerRef.current) {
+      audioPlayerRef.current.pause();
+      audioPlayerRef.current.currentTime = 0;
+      audioPlayerRef.current = null;
+    }
+    setIsPlayingResponse(false);
+    setIsRecording(false);
+    setIsProcessing(false);
+    setIsContinuousVoiceMode(false);
+  };
+
+  const convertAudioToText = async (audioBlob) => {
+    try {
+      // Check if voice interface is still active
+      if (!shouldContinueProcessingRef.current) {
+        console.log('Voice interface closed, stopping processing');
+        return;
+      }
+
+      console.log('Converting audio to text...', {
+        size: audioBlob.size,
+        type: audioBlob.type
+      });
+
+      const formData = new FormData();
+      formData.append('audio', audioBlob, 'recording.webm');
+
+      const response = await fetch(`${API_URL}/api/speech-to-text`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      // Check again after async operation
+      if (!shouldContinueProcessingRef.current) {
+        console.log('Voice interface closed during processing, stopping');
+        return;
+      }
+
+      console.log('Response status:', response.status);
+
+      if (response.ok) {
+        const data = await response.json();
+        console.log('Transcription received:', data);
+        const transcribedText = data.text || '';
+
+        // Check again before continuing
+        if (!shouldContinueProcessingRef.current) {
+          console.log('Voice interface closed, not sending message');
+          return;
+        }
+
+        // Send the transcribed text as a user message
+        if (transcribedText.trim() && onSend) {
+          // Send to chat (this will add user message to chat body)
+          onSend(transcribedText.trim());
+
+          // Automatically get AI response and convert to speech
+          await getVoiceResponse(transcribedText);
+        } else {
+          throw new Error('No text was transcribed');
+        }
+      } else {
+        const errorData = await response.json().catch(() => ({ detail: 'Unknown error' }));
+        console.error('API Error:', errorData);
+        throw new Error(errorData.detail || 'Failed to convert speech to text');
+      }
+    } catch (error) {
+      console.error('Error converting audio to text:', error);
+      alert(`Failed to convert speech to text: ${error.message}\n\nPlease check:\n1. Backend server is running\n2. OpenAI API key is configured\n3. Microphone recorded audio successfully`);
+      setIsRecording(false);
+      setIsProcessing(false);
+      setIsContinuousVoiceMode(false); // Disable continuous mode on error
+    }
+  };
+
+  const getVoiceResponse = async (userText) => {
+    try {
+      // Check if voice interface is still active
+      if (!shouldContinueProcessingRef.current) {
+        console.log('Voice interface closed, not getting AI response');
+        return;
+      }
+
+      console.log('Getting AI voice response for:', userText);
+      setIsPlayingResponse(true);
+
+      // Use combined endpoint for faster response (one request instead of two)
+      const voiceResponse = await fetch(`${API_URL}/api/voice-chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          message: userText
+        }),
+      });
+
+      // Check again after async operation
+      if (!shouldContinueProcessingRef.current) {
+        console.log('Voice interface closed during response, stopping');
+        setIsPlayingResponse(false);
+        return;
+      }
+
+      if (!voiceResponse.ok) {
+        throw new Error('Failed to get voice response');
+      }
+
+      // Get the audio blob directly
+      const audioBlob = await voiceResponse.blob();
+      const audioUrl = URL.createObjectURL(audioBlob);
+
+      // Final check before playing audio
+      if (!shouldContinueProcessingRef.current) {
+        console.log('Voice interface closed, not playing audio');
+        URL.revokeObjectURL(audioUrl);
+        setIsPlayingResponse(false);
+        return;
+      }
+
+      console.log('Playing AI voice response...');
+
+      // Play the audio response
+      if (audioPlayerRef.current) {
+        audioPlayerRef.current.src = audioUrl;
+        audioPlayerRef.current.play();
+      } else {
+        const audio = new Audio(audioUrl);
+        audioPlayerRef.current = audio;
+        audio.play();
+      }
+
+      // Cleanup URL after playing and auto-restart listening
+      audioPlayerRef.current.onended = () => {
+        URL.revokeObjectURL(audioUrl);
+        setIsPlayingResponse(false);
+
+        // In continuous voice mode, automatically start listening again
+        // But only if voice interface is still active
+        if (isContinuousVoiceMode && shouldContinueProcessingRef.current) {
+          console.log('🔄 Auto-restarting listening for continuous conversation...');
+          setTimeout(() => {
+            // Check one more time before restarting
+            if (shouldContinueProcessingRef.current) {
+              setIsRecording(false);
+              setIsProcessing(false);
+              startRecording(); // Automatically start listening again!
+            }
+          }, 500); // Small delay after AI finishes speaking
+        } else {
+          setIsRecording(false);
+          setIsProcessing(false);
+        }
+      };
+
+      console.log('Playing voice response...');
+
+    } catch (error) {
+      console.error('Error getting voice response:', error);
+      alert(`Failed to get voice response: ${error.message}`);
+      setIsPlayingResponse(false);
+      setIsRecording(false);
+      setIsProcessing(false);
+      setIsContinuousVoiceMode(false); // Disable continuous mode on error
+    }
+  };
+
+  const handleVoiceClick = () => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  };
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+      }
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+      if (audioContextRef.current) {
+        audioContextRef.current.close();
+      }
+    };
+  }, []);
+
   return (
     <div
       className={
@@ -177,6 +556,133 @@ function Input({
           ? 'w-full max-w-6xl lg:max-w-4xl xl:max-w-5xl mx-auto flex flex-col gap-3'
           : 'w-full flex flex-col gap-3'
       }>
+        {/* Voice Recording Modal - ChatGPT Style */}
+        {(isRecording || isProcessing || isPlayingResponse) && (
+          <div className="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50">
+            <div className="bg-[#2f2f2f] rounded-3xl p-10 max-w-lg w-full mx-4 shadow-2xl">
+              <div className="flex flex-col items-center">
+                {/* Header Text with Continuous Mode Indicator */}
+                <div className="text-center mb-8">
+                  <p className="text-gray-400 text-sm">Agro Agent</p>
+                  {isContinuousVoiceMode && (
+                    <div className="mt-2 flex items-center justify-center gap-2">
+                      <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                      <p className="text-green-400 text-xs font-medium">Continuous Conversation Mode</p>
+                      <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Waveform Visualizer */}
+                <div className="flex items-center justify-center gap-1 h-24 mb-8">
+                  {[...Array(7)].map((_, i) => {
+                    const baseHeight = 30;
+                    const middleIndex = 3;
+                    const distance = Math.abs(i - middleIndex);
+                    const heightMultiplier = 1 - (distance * 0.2);
+                    const randomFactor = Math.sin(recordingTime * (i + 1) * 0.5) * 0.5 + 0.5;
+                    const height = (isProcessing || isPlayingResponse)
+                      ? baseHeight * heightMultiplier
+                      : baseHeight + (audioLevel * heightMultiplier * randomFactor / 3);
+
+                    return (
+                      <div
+                        key={i}
+                        className="w-2 bg-gradient-to-t from-gray-400 to-white rounded-full transition-all duration-100"
+                        style={{
+                          height: `${Math.max(height, 20)}px`,
+                          opacity: (isProcessing || isPlayingResponse) ? 0.3 : (0.4 + (heightMultiplier * 0.6))
+                        }}
+                      ></div>
+                    );
+                  })}
+                </div>
+
+                {/* Status Text Display */}
+                <div className="text-white text-center text-lg mb-8 min-h-[32px]">
+                  {isProcessing && !isPlayingResponse ? (
+                    <>
+                      <span className="text-gray-300">Processing your question</span>
+                      <span className="animate-pulse">...</span>
+                    </>
+                  ) : isPlayingResponse ? (
+                    <>
+                      <span className="text-gray-300">AI is responding</span>
+                      <span className="animate-pulse">...</span>
+                      {isContinuousVoiceMode && (
+                        <p className="text-xs text-green-400 mt-2">Will auto-listen after response</p>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-gray-300">I'm listening</span>
+                      <span className="animate-pulse">...</span>
+                      <p className="text-xs text-gray-500 mt-2">
+                        {isContinuousVoiceMode
+                          ? 'Ask your next question...'
+                          : 'Stop speaking to send'}
+                      </p>
+                    </>
+                  )}
+                </div>
+
+                {/* Processing/Speaking Spinner */}
+                {(isProcessing || isPlayingResponse) ? (
+                  <div className="w-16 h-16 rounded-full flex items-center justify-center mb-6">
+                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-orange-500"></div>
+                  </div>
+                ) : (
+                  <div className="w-16 h-16 mb-6"></div>
+                )}
+
+                {/* Action Buttons */}
+                <div className="flex flex-col gap-3 items-center">
+                  {/* Stop Talking Button - Show when playing response */}
+                  {isPlayingResponse && (
+                    <button
+                      type="button"
+                      onClick={stopSpeaking}
+                      className="px-8 py-3 bg-red-500 hover:bg-red-600 text-white rounded-full transition-colors text-sm font-medium shadow-lg"
+                    >
+                      ⏸️ Skip Response
+                    </button>
+                  )}
+                  {/* End Conversation Button */}
+                  <button
+                    type="button"
+                    onClick={cancelRecording}
+                    className="px-8 py-3 bg-gray-700 hover:bg-gray-800 text-white rounded-full transition-colors text-sm font-medium border border-gray-600"
+                  >
+                    {isContinuousVoiceMode ? '🔚 End Conversation' : '❌ Cancel'}
+                  </button>
+                  {isContinuousVoiceMode && (
+                    <p className="text-xs text-gray-500 mt-2">
+                      Conversation continues after AI responds
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Floating Stop Talking Button - When modal is closed but audio is playing */}
+        {isPlayingResponse && !isRecording && !isProcessing && (
+          <div className="fixed top-24 right-8 z-50 animate-fade-in">
+            <button
+              type="button"
+              onClick={stopSpeaking}
+              className="flex items-center gap-2 px-6 py-3 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-2xl transition-all hover:scale-105 active:scale-95"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="6" width="12" height="12" rx="1" />
+              </svg>
+              <span className="font-medium">Stop Talking</span>
+              <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
+            </button>
+          </div>
+        )}
+
         {/* Image Preview - Shows above input when image is selected */}
         {uploadedImage && (
           <div className="flex items-start gap-3 bg-transparent p-3">
@@ -324,42 +830,76 @@ function Input({
                 </svg>
               </button>
             ) : (
-              <button
-                type="submit"
-                aria-label="Send message"
-                disabled={!hasText || isUploading}
-                className={`absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full w-8 h-8 lg:w-10 lg:h-10 xl:w-10 xl:h-10 transition-all duration-200 ${
-                  !hasText || isUploading
-                    ? 'bg-gray-400 text-gray-600 cursor-not-allowed opacity-50'
-                    : 'bg-[#676767] text-white cursor-pointer hover:bg-[#555] active:scale-95'
-                }`}
-              >
-                {hasText || uploadedImage ? (
-                  <svg 
-                    width="20" 
-                    height="20" 
-                    viewBox="0 0 20 20" 
-                    fill="currentColor" 
-                    xmlns="http://www.w3.org/2000/svg" 
-                    className="w-5 h-5"
+              <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-3">
+                {/* Microphone Button */}
+                <button
+                  type="button"
+                  aria-label="Voice input"
+                  onClick={handleVoiceClick}
+                  disabled={isUploading}
+                  className={`flex items-center justify-center rounded-full w-8 h-8 lg:w-10 lg:h-10 xl:w-12 xl:h-12 transition-all duration-200 ${
+                    isUploading
+                      ? 'bg-gray-400 text-gray-600 cursor-not-allowed opacity-50'
+                      : 'bg-transparent text-gray-600 cursor-pointer hover:bg-gray-100 active:scale-95'
+                  }`}
+                >
+                  <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="w-6 h-6 lg:w-8 lg:h-8 xl:w-8 xl:h-8"
                     aria-hidden="true"
                   >
-                    <path d="M8.99992 16V6.41407L5.70696 9.70704C5.31643 10.0976 4.68342 10.0976 4.29289 9.70704C3.90237 9.31652 3.90237 8.6835 4.29289 8.29298L9.29289 3.29298L9.36907 3.22462C9.76184 2.90427 10.3408 2.92686 10.707 3.29298L15.707 8.29298L15.7753 8.36915C16.0957 8.76192 16.0731 9.34092 15.707 9.70704C15.3408 10.0732 14.7618 10.0958 14.3691 9.7754L14.2929 9.70704L10.9999 6.41407V16C10.9999 16.5523 10.5522 17 9.99992 17C9.44764 17 8.99992 16.5523 8.99992 16Z" />
+                    <path d="M10 12.5C11.3807 12.5 12.5 11.3807 12.5 10V5C12.5 3.61929 11.3807 2.5 10 2.5C8.61929 2.5 7.5 3.61929 7.5 5V10C7.5 11.3807 8.61929 12.5 10 12.5ZM10 12.5V15M10 15H8M10 15H12M6 9.5C6 9.5 6 11.5 10 11.5C14 11.5 14 9.5 14 9.5"
+                      stroke="currentColor"
+                      strokeWidth="1"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      fill="none"
+                    />
                   </svg>
-                ) : (
-                  <svg 
-                    width="20" 
-                    height="20" 
-                    viewBox="0 0 20 20" 
-                    fill="currentColor" 
-                    xmlns="http://www.w3.org/2000/svg" 
-                    className="w-5 h-5"
-                    aria-hidden="true"
-                  >
-                    <path d="M7.167 15.416V4.583a.75.75 0 0 1 1.5 0v10.833a.75.75 0 0 1-1.5 0Zm4.166-2.5V7.083a.75.75 0 0 1 1.5 0v5.833a.75.75 0 0 1-1.5 0ZM3 11.25V8.75a.75.75 0 0 1 1.5 0v2.5a.75.75 0 0 1-1.5 0Zm12.5 0V8.75a.75.75 0 0 1 1.5 0v2.5a.75.75 0 0 1-1.5 0Z" />
-                  </svg>
-                )}
-              </button>
+                </button>
+
+                {/* Send Button */}
+                <button
+                  type="submit"
+                  aria-label="Send message"
+                  disabled={!hasText || isUploading}
+                  className={`flex items-center justify-center rounded-full w-8 h-8 lg:w-10 lg:h-10 xl:w-10 xl:h-10 transition-all duration-200 ${
+                    !hasText || isUploading
+                      ? 'bg-gray-400 text-gray-600 cursor-not-allowed opacity-50'
+                      : 'bg-[#676767] text-white cursor-pointer hover:bg-[#555] active:scale-95'
+                  }`}
+                >
+                  {hasText || uploadedImage ? (
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="w-5 h-5"
+                      aria-hidden="true"
+                    >
+                      <path d="M8.99992 16V6.41407L5.70696 9.70704C5.31643 10.0976 4.68342 10.0976 4.29289 9.70704C3.90237 9.31652 3.90237 8.6835 4.29289 8.29298L9.29289 3.29298L9.36907 3.22462C9.76184 2.90427 10.3408 2.92686 10.707 3.29298L15.707 8.29298L15.7753 8.36915C16.0957 8.76192 16.0731 9.34092 15.707 9.70704C15.3408 10.0732 14.7618 10.0958 14.3691 9.7754L14.2929 9.70704L10.9999 6.41407V16C10.9999 16.5523 10.5522 17 9.99992 17C9.44764 17 8.99992 16.5523 8.99992 16Z" />
+                    </svg>
+                  ) : (
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="w-5 h-5"
+                      aria-hidden="true"
+                    >
+                      <path d="M7.167 15.416V4.583a.75.75 0 0 1 1.5 0v10.833a.75.75 0 0 1-1.5 0Zm4.166-2.5V7.083a.75.75 0 0 1 1.5 0v5.833a.75.75 0 0 1-1.5 0ZM3 11.25V8.75a.75.75 0 0 1 1.5 0v2.5a.75.75 0 0 1-1.5 0Zm12.5 0V8.75a.75.75 0 0 1 1.5 0v2.5a.75.75 0 0 1-1.5 0Z" />
+                    </svg>
+                  )}
+                </button>
+              </div>
             )}
           </div>
         </form>
