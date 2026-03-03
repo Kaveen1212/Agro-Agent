@@ -183,6 +183,22 @@ function Background({ user }) {
     setAbortController(null)
   }
 
+  // Add voice messages directly without triggering an API call (used by voice flow)
+  const handleVoiceMessages = (userText, aiText) => {
+    const userMsg = {
+      role: 'user',
+      content: userText,
+      timestamp: new Date(),
+      image: null,
+    }
+    const aiMsg = {
+      role: 'assistant',
+      content: aiText,
+      timestamp: new Date(),
+    }
+    setMessages(prev => [...prev, userMsg, aiMsg])
+  }
+
   const handleNewChat = () => {
     // Save current chat if it has messages
     if (messages.length > 0) {
@@ -425,6 +441,7 @@ function Background({ user }) {
               <Input
                 onSend={handleSend}
                 onStop={handleStop}
+                onVoiceMessages={handleVoiceMessages}
                 placement='inline'
                 autoFocus
                 isContinuousVoiceMode={isContinuousVoiceMode}
@@ -447,6 +464,7 @@ function Background({ user }) {
           <Input
             onSend={handleSend}
             onStop={handleStop}
+            onVoiceMessages={handleVoiceMessages}
             placement='fixed'
             offsetBottom={FOOTER_H - 35}
             isLoading={isLoading}

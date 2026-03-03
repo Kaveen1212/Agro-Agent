@@ -38,6 +38,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Response-Text", "X-Tools-Used"],
 )
 
 # Initialize logging
@@ -960,7 +961,8 @@ async def text_to_speech(request: dict):
             response = client.audio.speech.create(
                 model="tts-1",  # or "tts-1-hd" for higher quality
                 voice="alloy",  # Options: alloy, echo, fable, onyx, nova, shimmer
-                input=text
+                input=text,
+                speed=1.0
             )
 
             # Convert response to bytes
@@ -1032,7 +1034,9 @@ async def voice_chat(req: ChatRequest):
                     messages.append(HumanMessage(content=h.content))
                 elif h.role == "assistant":
                     messages.append(AIMessage(content=h.content))
-        messages.append(HumanMessage(content=combined_text))
+        # Prepend voice instruction so LLM gives a short spoken answer (reduces latency)
+        voice_prompt = f"[Voice reply — be concise, spoken-language style, 1-3 sentences max] {combined_text}"
+        messages.append(HumanMessage(content=voice_prompt))
 
         input_state = {"messages": messages}
 
@@ -1074,11 +1078,20 @@ async def voice_chat(req: ChatRequest):
 
         client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 
-        # Generate speech using OpenAI TTS
+        # Generate speech using OpenAI expressive TTS model
         tts_response = client.audio.speech.create(
-            model="tts-1",  # Fast model for lower latency
-            voice="alloy",
-            input=response_content
+            model="gpt-4o-mini-tts",
+            voice="nova",  # Warm, expressive voice
+            input=response_content,
+            speed=1.0,
+            instructions=(
+                "Speak naturally and expressively like a warm, knowledgeable agricultural expert talking to a farmer. "
+                "Match your emotion to the content: be enthusiastic and upbeat when sharing interesting or positive facts, "
+                "be empathetic and gentle when discussing plant diseases or crop problems, "
+                "be clear and encouraging when giving advice or instructions, "
+                "and be friendly and conversational throughout. "
+                "Use natural pauses, vary your pitch and pace, and sound genuinely engaged — like a real human expert who cares."
+            )
         )
 
         # Convert response to bytes
@@ -1118,4 +1131,4 @@ def kb_reload():
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("server:app", host="127.0.0.1", port=8000, reload=True)
+    uvicorn.run("server:app", host="127.0.0.1", port=8000, reload='True')

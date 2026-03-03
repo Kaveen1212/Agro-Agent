@@ -101,7 +101,7 @@ function ChatBody({ messages = [], previousMessages = [], isLoading = false }) {
     if (!isLoading) return null
     return (
       <div className="flex justify-start mb-4">
-        <div className="bg-gray-200 text-gray-800 rounded-lg px-4 py-2 flex items-center space-x-3 max-w-[80%]">
+        <div className="bg-gray-200 text-gray-800 rounded-lg px-10 py-2 flex items-center space-x-3 max-w-[80%]">
           <div className="flex items-center">
             <div className="flex space-x-1 mr-3">
               <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce"></div>
@@ -164,7 +164,7 @@ function ChatBody({ messages = [], previousMessages = [], isLoading = false }) {
 
   return (
     <div ref={containerRef} className="flex-1 overflow-y-auto px-0 scrollbar-hide playfair" id="messages" onScroll={onScroll} style={{ paddingBottom: '20px', height: 'calc(100vh - 200px)', maxHeight: 'calc(100vh - 200px)', scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-      <div className="mx-auto w-full max-w-6xl lg:max-w-4xl xl:lg:max-w-5xl space-y-4 py-4">
+      <div className="mx-auto w-full max-w-6xl lg:max-w-4xl xl:lg:max-w-5xl space-y-4 py-4 px-4">
         {showPrev && previousMessages.map((m, i) => <Bubble key={`prev-${i}`} m={m} />)}
         {messages.map((m, i) => (
           <Bubble key={m.id ?? i} m={m} isLatest={i === messages.length - 1 && m.role === 'assistant'} />

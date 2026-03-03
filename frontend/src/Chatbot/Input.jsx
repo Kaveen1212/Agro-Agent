@@ -5,6 +5,7 @@ function Input({
   onSend,
   onStop,
   onFileUpload,
+  onVoiceMessages,
   placement = 'fixed',
   autoFocus = false,
   offsetBottom = 0,
@@ -21,6 +22,8 @@ function Input({
   const [audioLevel, setAudioLevel] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isPlayingResponse, setIsPlayingResponse] = useState(false);
+  const [voiceMessages, setVoiceMessages] = useState([]);
+  const [voiceError, setVoiceError] = useState('');
 
   const audioPlayerRef = useRef(null);
   const shouldContinueProcessingRef = useRef(false); // Flag to track if voice interface is active
@@ -33,6 +36,13 @@ function Input({
   const timerRef = useRef(null);
   const silenceTimeoutRef = useRef(null);
   const lastSoundTimeRef = useRef(Date.now());
+  // Ref to avoid stale closure for isContinuousVoiceMode inside async callbacks
+  const isContinuousVoiceModeRef = useRef(isContinuousVoiceMode);
+  // Barge-in: mic monitoring while AI is speaking so user can interrupt
+  const bargeInStreamRef = useRef(null);
+  const bargeInContextRef = useRef(null);
+  const bargeInAnimFrameRef = useRef(null);
+  const bargeInStartTimerRef = useRef(null);
 
   const isFixed = placement === 'fixed';
   const hasText = value.trim().length > 0;
@@ -181,51 +191,141 @@ function Input({
     document.getElementById('file-input').click();
   };
 
+  // ── Barge-in: stop mic monitoring ──────────────────────────────────────────
+  const stopBargeInMonitor = () => {
+    if (bargeInStartTimerRef.current) {
+      clearTimeout(bargeInStartTimerRef.current);
+      bargeInStartTimerRef.current = null;
+    }
+    if (bargeInAnimFrameRef.current) {
+      cancelAnimationFrame(bargeInAnimFrameRef.current);
+      bargeInAnimFrameRef.current = null;
+    }
+    if (bargeInStreamRef.current) {
+      bargeInStreamRef.current.getTracks().forEach(t => t.stop());
+      bargeInStreamRef.current = null;
+    }
+    if (bargeInContextRef.current) {
+      bargeInContextRef.current.close().catch(() => {});
+      bargeInContextRef.current = null;
+    }
+  };
+
+  // ── Barge-in: open mic quietly while AI is speaking; interrupt on voice ───
+  const startBargeInMonitor = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      bargeInStreamRef.current = stream;
+
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      bargeInContextRef.current = audioCtx;
+
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.5;
+      audioCtx.createMediaStreamSource(stream).connect(analyser);
+
+      // Raised threshold + require sustained speech to avoid AI speaker bleedthrough
+      const BARGE_IN_THRESHOLD = 0.05;
+      // Must stay above threshold for this many consecutive frames (~80ms at 60fps)
+      const FRAMES_REQUIRED = 5;
+      const timeData = new Float32Array(analyser.fftSize);
+      let consecutiveFrames = 0;
+
+      const monitor = () => {
+        if (!bargeInStreamRef.current) return; // Already stopped
+        analyser.getFloatTimeDomainData(timeData);
+        const rms = Math.sqrt(timeData.reduce((s, v) => s + v * v, 0) / timeData.length);
+
+        if (rms > BARGE_IN_THRESHOLD && shouldContinueProcessingRef.current) {
+          consecutiveFrames++;
+          if (consecutiveFrames >= FRAMES_REQUIRED) {
+            // Sustained speech detected — interrupt AI, start fresh recording
+            stopBargeInMonitor();
+            if (audioPlayerRef.current) {
+              audioPlayerRef.current.pause();
+              audioPlayerRef.current = null;
+            }
+            setIsPlayingResponse(false);
+            setIsProcessing(false);
+            startRecording();
+            return;
+          }
+        } else {
+          consecutiveFrames = 0; // Reset on any quiet frame
+        }
+        bargeInAnimFrameRef.current = requestAnimationFrame(monitor);
+      };
+      monitor();
+    } catch {
+      // Mic unavailable for barge-in — silently skip
+    }
+  };
+
   // Voice Recording Functions with Auto-Detection
   const startRecording = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Request mic with browser-level noise suppression and echo cancellation
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
 
       // Create MediaRecorder
       mediaRecorderRef.current = new MediaRecorder(stream);
       audioChunksRef.current = [];
 
-      // Setup audio visualization
+      // Setup audio analysis
       audioContextRef.current = new (window.AudioContext || window.webkitAudioContext)();
       analyserRef.current = audioContextRef.current.createAnalyser();
       const source = audioContextRef.current.createMediaStreamSource(stream);
       source.connect(analyserRef.current);
-      analyserRef.current.fftSize = 256;
+      // Larger FFT = better frequency resolution; smoothing avoids jitter
+      analyserRef.current.fftSize = 2048;
+      analyserRef.current.smoothingTimeConstant = 0.8;
 
       lastSoundTimeRef.current = Date.now();
+      const recordingStartTime = Date.now();
 
-      // Visualize audio level and detect silence
-      const SILENCE_THRESHOLD = 10; // Adjust this value (0-255)
-      const SILENCE_DURATION = 2000; // 2 seconds of silence to auto-stop
+      // RMS-based voice threshold (Float32 range: 0.0–1.0)
+      // Background noise is typically < 0.005, quiet speech ≈ 0.015, normal speech ≈ 0.03+
+      const VOICE_THRESHOLD = 0.012;
+      // Give user 800ms to start speaking before silence detection kicks in
+      const INITIAL_GRACE_MS = 800;
+      // How long of silence (after grace period) before we auto-stop
+      const SILENCE_DURATION = 1200;
 
       const visualize = () => {
-        const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
-        analyserRef.current.getByteFrequencyData(dataArray);
-        const average = dataArray.reduce((a, b) => a + b) / dataArray.length;
-        setAudioLevel(average);
+        // Time-domain RMS is much more reliable for detecting speech than frequency average
+        const timeData = new Float32Array(analyserRef.current.fftSize);
+        analyserRef.current.getFloatTimeDomainData(timeData);
 
-        // Check for silence
-        if (average > SILENCE_THRESHOLD) {
+        const rms = Math.sqrt(
+          timeData.reduce((sum, val) => sum + val * val, 0) / timeData.length
+        );
+
+        // Scale to 0-255 range for waveform visualization
+        setAudioLevel(Math.min(rms * 1500, 255));
+
+        const elapsed = Date.now() - recordingStartTime;
+
+        if (rms > VOICE_THRESHOLD) {
+          // Voice detected — reset silence timer
           lastSoundTimeRef.current = Date.now();
-
-          // Clear any pending silence timeout
           if (silenceTimeoutRef.current) {
             clearTimeout(silenceTimeoutRef.current);
             silenceTimeoutRef.current = null;
           }
-        } else {
-          // Sound is below threshold (silence)
+        } else if (elapsed > INITIAL_GRACE_MS) {
+          // Past grace period — start tracking silence
           const silenceDuration = Date.now() - lastSoundTimeRef.current;
-
-          // If we haven't set a timeout yet and we've been silent for a bit
-          if (!silenceTimeoutRef.current && silenceDuration > 500) {
+          if (!silenceTimeoutRef.current && silenceDuration > 200) {
             silenceTimeoutRef.current = setTimeout(() => {
-              console.log('Auto-stopping due to silence...');
               stopRecording();
             }, SILENCE_DURATION);
           }
@@ -240,29 +340,7 @@ function Input({
       };
 
       mediaRecorderRef.current.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-
-        console.log('Recording stopped. Audio blob size:', audioBlob.size);
-
-        // Check if we actually recorded something
-        if (audioBlob.size < 100) {
-          alert('No audio was recorded. Please try again and speak into your microphone.');
-          setIsRecording(false);
-          setIsProcessing(false);
-          stream.getTracks().forEach(track => track.stop());
-          if (animationFrameRef.current) {
-            cancelAnimationFrame(animationFrameRef.current);
-          }
-          if (audioContextRef.current) {
-            audioContextRef.current.close();
-          }
-          return;
-        }
-
-        // Convert audio to text
-        await convertAudioToText(audioBlob);
-
-        // Cleanup
+        // Clean up stream immediately (don't wait for async calls)
         stream.getTracks().forEach(track => track.stop());
         if (animationFrameRef.current) {
           cancelAnimationFrame(animationFrameRef.current);
@@ -270,10 +348,22 @@ function Input({
         if (audioContextRef.current) {
           audioContextRef.current.close();
         }
+        setIsRecording(false);
+
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+
+        if (audioBlob.size < 100) {
+          alert('No audio was recorded. Please try again and speak into your microphone.');
+          setIsProcessing(false);
+          return;
+        }
+
+        await convertAudioToText(audioBlob);
       };
 
       mediaRecorderRef.current.start();
       shouldContinueProcessingRef.current = true; // Enable processing for voice interface
+      setVoiceError('');
       setIsRecording(true);
       setIsContinuousVoiceMode(true); // Enable continuous conversation mode
       setRecordingTime(0);
@@ -306,6 +396,7 @@ function Input({
   const cancelRecording = () => {
     // Set flag to stop all processing immediately
     shouldContinueProcessingRef.current = false;
+    stopBargeInMonitor();
 
     // Stop everything when closing voice interface
     if (mediaRecorderRef.current) {
@@ -344,12 +435,15 @@ function Input({
       audioPlayerRef.current = null;
     }
 
-    // Disable continuous voice mode
+    // Disable continuous voice mode and clear transcript/errors
     setIsContinuousVoiceMode(false);
+    setVoiceMessages([]);
+    setVoiceError('');
   };
 
-  // New function to stop speaking immediately
+  // Stop AI speaking immediately (used by stop button and barge-in)
   const stopSpeaking = () => {
+    stopBargeInMonitor();
     if (audioPlayerRef.current) {
       audioPlayerRef.current.pause();
       audioPlayerRef.current.currentTime = 0;
@@ -363,157 +457,111 @@ function Input({
 
   const convertAudioToText = async (audioBlob) => {
     try {
-      // Check if voice interface is still active
-      if (!shouldContinueProcessingRef.current) {
-        console.log('Voice interface closed, stopping processing');
-        return;
-      }
+      if (!shouldContinueProcessingRef.current) return;
 
-      console.log('Converting audio to text...', {
-        size: audioBlob.size,
-        type: audioBlob.type
-      });
-
+      // ── Step 1: Speech → Text ──────────────────────────────────────────────
       const formData = new FormData();
       formData.append('audio', audioBlob, 'recording.webm');
 
-      const response = await fetch(`${API_URL}/api/speech-to-text`, {
+      const sttResponse = await fetch(`${API_URL}/api/speech-to-text`, {
         method: 'POST',
         body: formData,
       });
 
-      // Check again after async operation
-      if (!shouldContinueProcessingRef.current) {
-        console.log('Voice interface closed during processing, stopping');
-        return;
-      }
+      if (!shouldContinueProcessingRef.current) return;
 
-      console.log('Response status:', response.status);
-
-      if (response.ok) {
-        const data = await response.json();
-        console.log('Transcription received:', data);
-        const transcribedText = data.text || '';
-
-        // Check again before continuing
-        if (!shouldContinueProcessingRef.current) {
-          console.log('Voice interface closed, not sending message');
-          return;
-        }
-
-        // Send the transcribed text as a user message
-        if (transcribedText.trim() && onSend) {
-          // Send to chat (this will add user message to chat body)
-          onSend(transcribedText.trim());
-
-          // Automatically get AI response and convert to speech
-          await getVoiceResponse(transcribedText);
-        } else {
-          throw new Error('No text was transcribed');
-        }
-      } else {
-        const errorData = await response.json().catch(() => ({ detail: 'Unknown error' }));
-        console.error('API Error:', errorData);
+      if (!sttResponse.ok) {
+        const errorData = await sttResponse.json().catch(() => ({ detail: 'Unknown error' }));
         throw new Error(errorData.detail || 'Failed to convert speech to text');
       }
-    } catch (error) {
-      console.error('Error converting audio to text:', error);
-      alert(`Failed to convert speech to text: ${error.message}\n\nPlease check:\n1. Backend server is running\n2. OpenAI API key is configured\n3. Microphone recorded audio successfully`);
-      setIsRecording(false);
-      setIsProcessing(false);
-      setIsContinuousVoiceMode(false); // Disable continuous mode on error
-    }
-  };
 
-  const getVoiceResponse = async (userText) => {
-    try {
-      // Check if voice interface is still active
-      if (!shouldContinueProcessingRef.current) {
-        console.log('Voice interface closed, not getting AI response');
-        return;
+      const sttData = await sttResponse.json();
+      const transcribedText = sttData.text || '';
+
+      if (!shouldContinueProcessingRef.current) return;
+
+      if (!transcribedText.trim()) {
+        throw new Error('No text was transcribed. Please speak more clearly.');
       }
 
-      console.log('Getting AI voice response for:', userText);
-      setIsPlayingResponse(true);
-
-      // Use combined endpoint for faster response (one request instead of two)
-      const voiceResponse = await fetch(`${API_URL}/api/voice-chat`, {
+      // ── Step 2: Chat + TTS in ONE server-side call (saves a full round-trip) ─
+      const voiceChatResponse = await fetch(`${API_URL}/api/voice-chat`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          message: userText
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: transcribedText.trim() }),
       });
 
-      // Check again after async operation
-      if (!shouldContinueProcessingRef.current) {
-        console.log('Voice interface closed during response, stopping');
-        setIsPlayingResponse(false);
-        return;
+      if (!shouldContinueProcessingRef.current) return;
+
+      if (!voiceChatResponse.ok) {
+        throw new Error('Failed to get AI voice response');
       }
 
-      if (!voiceResponse.ok) {
-        throw new Error('Failed to get voice response');
-      }
+      // AI text comes back in a header (truncated to 500 chars for display)
+      const aiText = voiceChatResponse.headers.get('X-Response-Text') || '';
+      const audioData = await voiceChatResponse.blob();
 
-      // Get the audio blob directly
-      const audioBlob = await voiceResponse.blob();
-      const audioUrl = URL.createObjectURL(audioBlob);
+      if (!shouldContinueProcessingRef.current) return;
 
-      // Final check before playing audio
-      if (!shouldContinueProcessingRef.current) {
-        console.log('Voice interface closed, not playing audio');
+      // Add exchange to the voice modal transcript
+      setVoiceMessages(prev => [...prev, { user: transcribedText.trim(), ai: aiText }]);
+
+      // ── Step 3: Play audio immediately ────────────────────────────────────
+      const audioUrl = URL.createObjectURL(audioData);
+
+      setIsPlayingResponse(true);
+      setIsProcessing(false);
+
+      const audio = new Audio(audioUrl);
+      audioPlayerRef.current = audio;
+
+      let audioEnded = false;
+      audio.onended = () => {
+        if (audioEnded) return;
+        audioEnded = true;
         URL.revokeObjectURL(audioUrl);
         setIsPlayingResponse(false);
-        return;
-      }
+        audioPlayerRef.current = null;
 
-      console.log('Playing AI voice response...');
+        if (!shouldContinueProcessingRef.current) return;
 
-      // Play the audio response
-      if (audioPlayerRef.current) {
-        audioPlayerRef.current.src = audioUrl;
-        audioPlayerRef.current.play();
-      } else {
-        const audio = new Audio(audioUrl);
-        audioPlayerRef.current = audio;
-        audio.play();
-      }
-
-      // Cleanup URL after playing and auto-restart listening
-      audioPlayerRef.current.onended = () => {
-        URL.revokeObjectURL(audioUrl);
-        setIsPlayingResponse(false);
-
-        // In continuous voice mode, automatically start listening again
-        // But only if voice interface is still active
-        if (isContinuousVoiceMode && shouldContinueProcessingRef.current) {
-          console.log('🔄 Auto-restarting listening for continuous conversation...');
+        if (isContinuousVoiceModeRef.current) {
           setTimeout(() => {
-            // Check one more time before restarting
             if (shouldContinueProcessingRef.current) {
               setIsRecording(false);
               setIsProcessing(false);
-              startRecording(); // Automatically start listening again!
+              startRecording();
             }
-          }, 500); // Small delay after AI finishes speaking
+          }, 500);
         } else {
           setIsRecording(false);
           setIsProcessing(false);
         }
       };
 
-      console.log('Playing voice response...');
+      audio.onerror = () => {
+        URL.revokeObjectURL(audioUrl);
+        setIsPlayingResponse(false);
+        setIsRecording(false);
+        setIsProcessing(false);
+      };
+
+      audio.play().catch(() => {
+        setIsPlayingResponse(false);
+        setIsRecording(false);
+        setIsProcessing(false);
+      });
 
     } catch (error) {
-      console.error('Error getting voice response:', error);
-      alert(`Failed to get voice response: ${error.message}`);
-      setIsPlayingResponse(false);
+      console.error('Error in voice processing:', error);
+      if (shouldContinueProcessingRef.current) {
+        const msg = (error.message === 'Failed to fetch' || error.message?.includes('ERR_CONNECTION'))
+          ? 'Cannot connect to server. Make sure the backend is running.'
+          : error.message;
+        setVoiceError(msg);
+      }
       setIsRecording(false);
       setIsProcessing(false);
-      setIsContinuousVoiceMode(false); // Disable continuous mode on error
     }
   };
 
@@ -524,6 +572,25 @@ function Input({
       startRecording();
     }
   };
+
+  // Keep ref in sync with prop to avoid stale closures in async callbacks
+  useEffect(() => {
+    isContinuousVoiceModeRef.current = isContinuousVoiceMode;
+  }, [isContinuousVoiceMode]);
+
+  // Barge-in: monitor mic while AI is speaking so user can interrupt mid-response
+  // Delay start by 1.5s so the AI speaker audio doesn't instantly bleed into the mic
+  useEffect(() => {
+    if (isPlayingResponse && isContinuousVoiceMode) {
+      bargeInStartTimerRef.current = setTimeout(() => {
+        if (shouldContinueProcessingRef.current) startBargeInMonitor();
+      }, 1500);
+    } else {
+      stopBargeInMonitor();
+    }
+    return () => stopBargeInMonitor();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlayingResponse, isContinuousVoiceMode]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -537,6 +604,7 @@ function Input({
       if (audioContextRef.current) {
         audioContextRef.current.close();
       }
+      stopBargeInMonitor();
     };
   }, []);
 
@@ -557,12 +625,27 @@ function Input({
           : 'w-full flex flex-col gap-3'
       }>
         {/* Voice Recording Modal - ChatGPT Style */}
-        {(isRecording || isProcessing || isPlayingResponse) && (
+        {/* Keep modal open for entire voice session — isContinuousVoiceMode stays true
+            between utterances so there's no flicker while we wait to restart recording */}
+        {(isRecording || isProcessing || isPlayingResponse || isContinuousVoiceMode) && (
           <div className="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50">
-            <div className="bg-[#2f2f2f] rounded-3xl p-10 max-w-lg w-full mx-4 shadow-2xl">
-              <div className="flex flex-col items-center">
+            <div className="bg-[#2f2f2f] rounded-3xl p-10 max-w-lg w-full mx-4 shadow-2xl relative">
+
+              {/* ✕ Close button — top-right corner */}
+              <button
+                type="button"
+                onClick={cancelRecording}
+                aria-label="Close voice conversation"
+                className="absolute top-4 right-4 w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-white hover:bg-gray-700 transition-colors"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                </svg>
+              </button>
+
+              <div className="flex flex-col items-center w-full">
                 {/* Header Text with Continuous Mode Indicator */}
-                <div className="text-center mb-8">
+                <div className="text-center mb-4">
                   <p className="text-gray-400 text-sm">Agro Agent</p>
                   {isContinuousVoiceMode && (
                     <div className="mt-2 flex items-center justify-center gap-2">
@@ -572,6 +655,28 @@ function Input({
                     </div>
                   )}
                 </div>
+
+                {/* Voice Conversation Transcript */}
+                {voiceMessages.length > 0 && (
+                  <div className="w-full max-h-52 overflow-y-auto space-y-3 mb-4 px-1 scrollbar-hide">
+                    {voiceMessages.map((vm, i) => (
+                      <div key={i} className="space-y-2">
+                        {/* User bubble — right */}
+                        <div className="flex justify-end">
+                          <div className="bg-gray-600 text-white text-sm px-3 py-2 rounded-2xl rounded-br-none max-w-[85%] leading-snug">
+                            {vm.user}
+                          </div>
+                        </div>
+                        {/* AI bubble — left */}
+                        <div className="flex justify-start">
+                          <div className="bg-[#49796B] text-white text-sm px-3 py-2 rounded-2xl rounded-bl-none max-w-[85%] leading-snug">
+                            {vm.ai}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {/* Waveform Visualizer */}
                 <div className="flex items-center justify-center gap-1 h-24 mb-8">
@@ -598,9 +703,30 @@ function Input({
                   })}
                 </div>
 
+                {/* Error Banner */}
+                {voiceError && (
+                  <div className="w-full mb-4 px-4 py-3 bg-red-900/60 border border-red-500/50 rounded-2xl flex items-start gap-3">
+                    <svg className="shrink-0 mt-0.5" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+                    </svg>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-red-300 text-sm font-medium leading-snug">{voiceError}</p>
+                      <button
+                        type="button"
+                        onClick={() => { setVoiceError(''); startRecording(); }}
+                        className="mt-2 text-xs text-red-400 underline hover:text-red-200"
+                      >
+                        Try again
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* Status Text Display */}
                 <div className="text-white text-center text-lg mb-8 min-h-[32px]">
-                  {isProcessing && !isPlayingResponse ? (
+                  {voiceError ? (
+                    <span className="text-red-400 text-sm">Something went wrong</span>
+                  ) : isProcessing && !isPlayingResponse ? (
                     <>
                       <span className="text-gray-300">Processing your question</span>
                       <span className="animate-pulse">...</span>
@@ -610,18 +736,20 @@ function Input({
                       <span className="text-gray-300">AI is responding</span>
                       <span className="animate-pulse">...</span>
                       {isContinuousVoiceMode && (
-                        <p className="text-xs text-green-400 mt-2">Will auto-listen after response</p>
+                        <p className="text-xs text-green-400 mt-2">Will listen again after response</p>
                       )}
                     </>
-                  ) : (
+                  ) : isRecording ? (
                     <>
                       <span className="text-gray-300">I'm listening</span>
                       <span className="animate-pulse">...</span>
-                      <p className="text-xs text-gray-500 mt-2">
-                        {isContinuousVoiceMode
-                          ? 'Ask your next question...'
-                          : 'Stop speaking to send'}
-                      </p>
+                      <p className="text-xs text-gray-500 mt-2">Stop speaking to send</p>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-gray-400">Getting ready</span>
+                      <span className="animate-pulse">...</span>
+                      <p className="text-xs text-gray-500 mt-2">Listening again in a moment</p>
                     </>
                   )}
                 </div>
@@ -636,50 +764,38 @@ function Input({
                 )}
 
                 {/* Action Buttons */}
-                <div className="flex flex-col gap-3 items-center">
-                  {/* Stop Talking Button - Show when playing response */}
+                <div className="flex flex-col gap-3 items-center w-full">
+                  {/* Stop button — interrupt AI voice answer */}
                   {isPlayingResponse && (
                     <button
                       type="button"
                       onClick={stopSpeaking}
-                      className="px-8 py-3 bg-red-500 hover:bg-red-600 text-white rounded-full transition-colors text-sm font-medium shadow-lg"
+                      className="flex items-center gap-2 px-8 py-3 bg-red-500 hover:bg-red-600 active:scale-95 text-white rounded-full transition-all text-sm font-medium shadow-lg w-full justify-center"
                     >
-                      ⏸️ Skip Response
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                        <rect x="6" y="6" width="12" height="12" rx="1" />
+                      </svg>
+                      Stop Response
                     </button>
                   )}
-                  {/* End Conversation Button */}
+
+                  {/* End Conversation button */}
                   <button
                     type="button"
                     onClick={cancelRecording}
-                    className="px-8 py-3 bg-gray-700 hover:bg-gray-800 text-white rounded-full transition-colors text-sm font-medium border border-gray-600"
+                    className="px-8 py-3 bg-gray-700 hover:bg-gray-800 active:scale-95 text-white rounded-full transition-all text-sm font-medium border border-gray-600 w-full"
                   >
-                    {isContinuousVoiceMode ? '🔚 End Conversation' : '❌ Cancel'}
+                    End Conversation
                   </button>
-                  {isContinuousVoiceMode && (
-                    <p className="text-xs text-gray-500 mt-2">
-                      Conversation continues after AI responds
+
+                  {isPlayingResponse && (
+                    <p className="text-xs text-gray-500 text-center">
+                      Or just start speaking to interrupt
                     </p>
                   )}
                 </div>
               </div>
             </div>
-          </div>
-        )}
-
-        {/* Floating Stop Talking Button - When modal is closed but audio is playing */}
-        {isPlayingResponse && !isRecording && !isProcessing && (
-          <div className="fixed top-24 right-8 z-50 animate-fade-in">
-            <button
-              type="button"
-              onClick={stopSpeaking}
-              className="flex items-center gap-2 px-6 py-3 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-2xl transition-all hover:scale-105 active:scale-95"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                <rect x="6" y="6" width="12" height="12" rx="1" />
-              </svg>
-              <span className="font-medium">Stop Talking</span>
-              <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
-            </button>
           </div>
         )}
 
