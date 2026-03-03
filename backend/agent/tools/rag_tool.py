@@ -69,27 +69,35 @@ def _get_rag_answer(question: str) -> str:
 @tool
 def rag_answer(question: str) -> str:
     """
-    Use this tool to perform a RAG search (Retrieve-and-Read) to answer questions from the agricultural knowledge base.
+    🔍 RAG Knowledge Base Search Tool - Use this FIRST for agriculture and Rise Tech Village questions!
 
-    This knowledge base contains:
-    - Agricultural sciences, crop management, soil science, and sustainable farming practices
-    - Rise Tech Village information (company, projects, team, technologies, AiGrow smart agriculture)
-    - Information about Dr. Harsha Subasinghe and the Rise ecosystem
+    This tool searches a comprehensive agricultural knowledge base containing:
+    - Agricultural sciences, crop management, soil science, sustainable farming practices
+    - Rise Tech Village complete information (company, projects, team, technologies)
+    - Rise AI, AiGrow smart agriculture, RAM Studio, Rise Construction, Ceynara
+    - Dr. Harsha Subasinghe and the complete Rise ecosystem information
+    - IoT greenhouses, smart agriculture solutions, agricultural best practices
 
-    ALWAYS use this tool for questions about:
-    - Agriculture, farming, crops, soil, plant diseases, agronomy
-    - Rise Tech Village, Rise AI, AiGrow, RAM Studio, Rise Construction, Ceynara
-    - Dr. Harsha Subasinghe, CodeGen, or any Rise-related topics
+    ⚠️ CRITICAL: You MUST use this tool IMMEDIATELY when the user asks about:
+    - Rise Tech Village (or "rice tech village" - user may misspell it)
+    - Rise AI, AiGrow, RAM Studio, Rise Construction, Ceynara, Dr. Harsha Subasinghe, CodeGen
+    - ANY agricultural topics: farming, crops, soil, plant diseases, pest management, agronomy
+    - Smart agriculture, IoT greenhouses, sustainable farming
+    - Best practices, protocols, guidelines for agriculture
+
+    Do NOT respond with "I don't know" without calling this tool first!
 
     Parameters:
-        question (str): The question to be answered.
+        question (str): The user's question about agriculture or Rise Tech Village
 
     Returns:
-        str: The answer to the question.
+        str: Detailed answer from the knowledge base
     """
     try:
-        print ("RAG question:", question)
-        return _get_rag_answer(question)
+        print ("🔍 RAG TOOL CALLED - Question:", question)
+        result = _get_rag_answer(question)
+        print ("✅ RAG TOOL SUCCESS - Answer retrieved")
+        return result
     except Exception as e:
-        print(f"Error in RAG tool: {e.args}")
+        print(f"❌ Error in RAG tool: {e.args}")
         return f"An error occurred while processing the RAG query: {e}"

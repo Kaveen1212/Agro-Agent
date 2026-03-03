@@ -127,9 +127,9 @@ function Slidebar({ isOpen, onToggle, onNewChat, user, chatHistory = [], onLoadC
               ) : chatHistory.length === 0 ? (
                 <p className="text-xs text-gray-500 px-0 py-2">No chats yet</p>
               ) : (
-                chatHistory.map((chat) => (
+                chatHistory.map((chat, index) => (
                   <div
-                    key={chat.id}
+                    key={`${chat.id}-${index}`}
                     className="relative group"
                   >
                     <button

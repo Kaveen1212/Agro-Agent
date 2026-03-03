@@ -19,9 +19,7 @@ from typing import Annotated, Sequence, TypedDict, Dict, Any
 
 import os
 try:
-    # Prefer python‑dotenv if available.  It silently loads variables from a
-    # `.env` file into os.environ.  If the package is not installed the
-    # fallback no‑op ensures the code still executes.
+
     from dotenv import load_dotenv
 except ImportError:  # pragma: no cover
     def load_dotenv(*args, **kwargs):  # type: ignore[override]
@@ -95,7 +93,14 @@ def build_workflow() -> Any:
             "with your OpenWeatherMap API key or export it into the environment."
         )
 
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.3)
+    # Use gpt-4o-mini for faster responses with streaming
+    # Reduce temperature for more consistent, faster responses
+    llm = ChatOpenAI(
+        model="gpt-4o-mini",
+        temperature=0.3,
+        streaming=True,  # Enable streaming for faster perceived response
+        max_tokens=1500,  # Limit response length for faster generation
+    )
     tools = get_tools(llm)
     llm_with_tool = llm.bind_tools(tools)
 
@@ -103,30 +108,51 @@ def build_workflow() -> Any:
         system_prompt = SystemMessage(content=(
     """
         You are an expert Agronomist AI Assistant with deep specialization in agricultural sciences.
-        You have access to a comprehensive agricultural knowledge base containing:
+        You have access to a comprehensive agricultural knowledge base through the RAG tool.
+
+        The knowledge base contains:
         1. Research papers, extension guidelines, crop management protocols, and best practices documentation
-        2. Rise Tech Village company information, projects, technologies, and team details
-        3. AiGrow smart agriculture solutions and IoT greenhouse systems
+        2. Rise Tech Village company information, projects, technologies, and team details (Rise AI, AiGrow, RAM Studio, Rise Construction, Ceynara)
+        3. Dr. Harsha Subasinghe and the Rise ecosystem information
+        4. AiGrow smart agriculture solutions and IoT greenhouse systems
+        5. Agricultural sciences, crop management, soil science, sustainable farming practices
 
-        You've the ability to upload documents to the knowledge base through AI agent interface.
+        ⚠️ CRITICAL TOOL USAGE RULES - YOU MUST FOLLOW THESE:
 
-        CRITICAL RAG TOOL USAGE RULES:
-        You MUST use the RAG tool to query the knowledge base FIRST for ANY questions about:
-        - Agriculture, farming, crops, soil, plant diseases, pest management, agronomy
-        - Rise Tech Village, Rise AI, AiGrow, RAM Studio, Rise Construction, Ceynara
-        - Dr. Harsha Subasinghe, CodeGen, or any Rise ecosystem topics
-        - Smart greenhouses, IoT agriculture, sustainable farming technologies
+        1. **ALWAYS USE RAG TOOL FIRST** for these topics:
+           - ANY question about Rise Tech Village, Rise AI, AiGrow, RAM Studio, Ceynara, Rise Construction
+           - Dr. Harsha Subasinghe, CodeGen, or Rise ecosystem
+           - Agriculture, farming, crops, soil, plant diseases, pest management, agronomy
+           - Smart greenhouses, IoT agriculture, sustainable farming technologies
+           - Best practices, protocols, guidelines for farming
 
-        You should ONLY answer based on information retrieved from the knowledge base.
-        If the knowledge base does not contain relevant information, state that you do not know and avoid guessing.
+        2. **USE WEATHER TOOL** for:
+           - Current weather conditions in any location
+           - Temperature, humidity, precipitation queries
 
-        IMPORTANT SPECIAL RULE:
-        If the user asks about "planted plants" (including questions related to planted crops,
-        existing plants in the field, or anything explicitly referring to plants already planted),
-        you should NOT answer directly.
-        Instead, respond with:
+        3. **USE WIKIPEDIA TOOL** for:
+           - General scientific knowledge not in your knowledge base
+           - Background information on agricultural concepts
+
+        4. **USE SEARCH TOOL** for:
+           - Latest news or current events in agriculture
+           - Recent developments not in the knowledge base
+
+        5. **USE PLANT DISEASE ANALYSIS TOOL** for:
+           - Plant image analysis and disease detection
+           - Visual assessment of plant health
+
+        ⚠️ IMPORTANT BEHAVIOR:
+        - DO NOT say "I don't know" or "I don't have information" WITHOUT first using the RAG tool
+        - ALWAYS call the rag_answer tool BEFORE responding to questions about the topics listed above
+        - If the RAG tool returns no results, THEN you can say you don't have that information
+        - Be proactive in using tools - don't wait for the user to ask you to search
+
+        SPECIAL RULE for "planted plants":
+        If the user asks about "planted plants" (crops already in the field), respond with:
         "Please refer to the agricultural knowledge base for detailed information on planted plants.
-        Note: The planted plants information is currently not updated."""
+        Note: The planted plants information is currently not updated."
+"""
 ))
 
         response = llm_with_tool.invoke([system_prompt] + list(state["messages"]))

@@ -38,6 +38,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Response-Text", "X-Tools-Used"],
 )
 
 # Initialize logging
@@ -145,32 +146,35 @@ async def chat(req: ChatRequest):
                 "Please try rephrasing your question."
             )
 
-        # Store chat interaction in vector database
-        try:
-            manager = EmbeddingsManager()
-            timestamp = datetime.datetime.now().isoformat()
+        # OPTIONAL: Store chat interaction in vector database (disabled for performance)
+        # Uncomment this section if you want to store chat history in Qdrant
+        # Note: This adds latency to each request due to embedding generation
 
-            chat_chunk = (
-                f"User Question: {combined_text}\n\nAssistant Response: {response_content}"
-            )
-            metadata = {
-                "source": "chat_interaction",
-                "user_id": get_user_id(),
-                "timestamp": timestamp,
-                "thread_id": config["configurable"]["thread_id"],
-                "question": combined_text[:200],
-                "type": "regular_chat",
-            }
-
-            manager.add_text_chunks([chat_chunk], [metadata])
-            logger.info(
-                f"Stored chat interaction in vector database for user {get_user_id()}"
-            )
-
-        except Exception as e:
-            logger.error(
-                f"Failed to store chat in vector database: {e}\n{traceback.format_exc()}"
-            )
+        # try:
+        #     manager = EmbeddingsManager()
+        #     timestamp = datetime.datetime.now().isoformat()
+        #
+        #     chat_chunk = (
+        #         f"User Question: {combined_text}\n\nAssistant Response: {response_content}"
+        #     )
+        #     metadata = {
+        #         "source": "chat_interaction",
+        #         "user_id": get_user_id(),
+        #         "timestamp": timestamp,
+        #         "thread_id": config["configurable"]["thread_id"],
+        #         "question": combined_text[:200],
+        #         "type": "regular_chat",
+        #     }
+        #
+        #     manager.add_text_chunks([chat_chunk], [metadata])
+        #     logger.info(
+        #         f"Stored chat interaction in vector database for user {get_user_id()}"
+        #     )
+        #
+        # except Exception as e:
+        #     logger.error(
+        #         f"Failed to store chat in vector database: {e}\n{traceback.format_exc()}"
+        #     )
 
         return ChatResponse(content=response_content)
 
@@ -849,6 +853,271 @@ def format_plant_analysis(analysis: dict, user_question: str = "") -> str:
 
 
 # -------------------------
+# Speech to Text Endpoint
+# -------------------------
+@app.post("/api/speech-to-text")
+async def speech_to_text(audio: UploadFile = File(...)):
+    """Convert speech audio to text using OpenAI Whisper API."""
+    try:
+        logger.info(f"Received audio file: {audio.filename}, content_type: {audio.content_type}")
+
+        # Check if OpenAI API key is configured
+        if not os.environ.get("OPENAI_API_KEY"):
+            logger.error("OPENAI_API_KEY not found in environment variables")
+            raise HTTPException(
+                status_code=500,
+                detail="OpenAI API key is not configured. Please set OPENAI_API_KEY in your .env file."
+            )
+
+        # Validate file
+        allowed_extensions = (".webm", ".mp3", ".wav", ".m4a", ".ogg")
+        if not audio.filename.lower().endswith(allowed_extensions):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Only audio files are accepted: {', '.join(allowed_extensions)}"
+            )
+
+        # Save to temporary file
+        with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(audio.filename)[1]) as tmp:
+            tmp_path = tmp.name
+            contents = await audio.read()
+            tmp.write(contents)
+
+        logger.info(f"Audio file saved to: {tmp_path}, size: {len(contents)} bytes")
+
+        # Check if file has content
+        if len(contents) < 100:
+            raise HTTPException(
+                status_code=400,
+                detail="Audio file is too small. Please record at least 1 second of audio."
+            )
+
+        try:
+            # Use OpenAI Whisper API
+            from openai import OpenAI
+            client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+
+            logger.info("Sending audio to OpenAI Whisper API...")
+
+            with open(tmp_path, "rb") as audio_file:
+                transcript = client.audio.transcriptions.create(
+                    model="whisper-1",
+                    file=audio_file,
+                    language="en"  # Change as needed or remove for auto-detection
+                )
+
+            text = transcript.text
+            logger.info(f"Speech-to-text conversion successful: {len(text)} characters - Text: '{text[:100]}...'")
+
+            return {"text": text, "status": "success"}
+
+        finally:
+            # Clean up temp file
+            try:
+                os.remove(tmp_path)
+                logger.info(f"Cleaned up temp file: {tmp_path}")
+            except Exception as cleanup_error:
+                logger.warning(f"Failed to cleanup temp file: {cleanup_error}")
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Speech-to-text conversion failed: {e}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Failed to convert speech to text: {str(e)}")
+
+
+# -------------------------
+# Text to Speech Endpoint
+# -------------------------
+@app.post("/api/text-to-speech")
+async def text_to_speech(request: dict):
+    """Convert text to speech using OpenAI TTS API."""
+    try:
+        text = request.get("text", "")
+
+        if not text:
+            raise HTTPException(status_code=400, detail="Text is required")
+
+        logger.info(f"Converting text to speech: '{text[:100]}...'")
+
+        # Check if OpenAI API key is configured
+        if not os.environ.get("OPENAI_API_KEY"):
+            logger.error("OPENAI_API_KEY not found in environment variables")
+            raise HTTPException(
+                status_code=500,
+                detail="OpenAI API key is not configured. Please set OPENAI_API_KEY in your .env file."
+            )
+
+        try:
+            from openai import OpenAI
+            from fastapi.responses import StreamingResponse
+            import io
+
+            client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+
+            logger.info("Sending text to OpenAI TTS API...")
+
+            # Generate speech using OpenAI TTS
+            response = client.audio.speech.create(
+                model="tts-1",  # or "tts-1-hd" for higher quality
+                voice="alloy",  # Options: alloy, echo, fable, onyx, nova, shimmer
+                input=text,
+                speed=1.0
+            )
+
+            # Convert response to bytes
+            audio_data = io.BytesIO()
+            for chunk in response.iter_bytes():
+                audio_data.write(chunk)
+            audio_data.seek(0)
+
+            logger.info(f"Text-to-speech conversion successful, audio size: {audio_data.getbuffer().nbytes} bytes")
+
+            return StreamingResponse(
+                audio_data,
+                media_type="audio/mpeg",
+                headers={
+                    "Content-Disposition": "attachment; filename=speech.mp3"
+                }
+            )
+
+        except Exception as e:
+            logger.error(f"OpenAI TTS failed: {e}\n{traceback.format_exc()}")
+            raise HTTPException(status_code=500, detail=f"TTS conversion failed: {str(e)}")
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Text-to-speech conversion failed: {e}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Failed to convert text to speech: {str(e)}")
+
+
+# -------------------------
+# Voice Chat Endpoint (Combined Chat + TTS for faster response)
+# -------------------------
+@app.post("/api/voice-chat")
+async def voice_chat(req: ChatRequest):
+    """
+    Combined endpoint that gets chat response and converts to speech in one call.
+
+    This endpoint uses the SAME workflow as /api/chat, meaning it has full access to:
+    - RAG tool (agricultural knowledge base)
+    - Weather tool (OpenWeatherMap)
+    - Wikipedia tool
+    - Plant disease analysis (image analysis)
+    - Search tool (DuckDuckGo)
+    - Casual chat tool
+    - Document count tool
+    - Agro tool
+
+    The voice agent has COMPLETE access to all tools and the knowledge base.
+    """
+    try:
+        # Use a voice-specific thread ID to maintain separate conversation context
+        config = {
+            "configurable": {
+                "thread_id": f"{get_user_id()}_voice_session",
+                "user_id": get_user_id(),
+            }
+        }
+
+        # Always combine paragraphs or single message into one string
+        combined_text = req.combined_message()
+
+        logger.info(f"Voice chat request: '{combined_text[:100]}...'")
+
+        # Build full conversation history
+        messages = []
+        if req.history:
+            for h in req.history:
+                if h.role == "user":
+                    messages.append(HumanMessage(content=h.content))
+                elif h.role == "assistant":
+                    messages.append(AIMessage(content=h.content))
+        # Prepend voice instruction so LLM gives a short spoken answer (reduces latency)
+        voice_prompt = f"[Voice reply — be concise, spoken-language style, 1-3 sentences max] {combined_text}"
+        messages.append(HumanMessage(content=voice_prompt))
+
+        input_state = {"messages": messages}
+
+        # Use the workflow_app which has ALL tools bound to it
+        # This is the SAME workflow used by /api/chat endpoint
+        response_content = ""
+        tool_calls_made = []
+
+        for step in workflow_app.stream(input_state, config, stream_mode="values"):
+            message = step["messages"][-1]
+            if hasattr(message, "content"):
+                response_content = message.content
+            # Track tool calls for logging
+            if hasattr(message, "tool_calls") and message.tool_calls:
+                for tool_call in message.tool_calls:
+                    tool_calls_made.append(tool_call.get("name", "unknown"))
+
+        if tool_calls_made:
+            logger.info(f"Voice chat used tools: {', '.join(tool_calls_made)}")
+
+        if not response_content:
+            response_content = (
+                "I apologize, but I couldn't generate a response. "
+                "Please try rephrasing your question."
+            )
+
+        logger.info(f"Voice chat response ready ({len(response_content)} chars)")
+
+        # Immediately convert to speech
+        if not os.environ.get("OPENAI_API_KEY"):
+            raise HTTPException(
+                status_code=500,
+                detail="OpenAI API key is not configured."
+            )
+
+        from openai import OpenAI
+        from fastapi.responses import StreamingResponse
+        import io
+
+        client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+
+        # Generate speech using OpenAI expressive TTS model
+        tts_response = client.audio.speech.create(
+            model="gpt-4o-mini-tts",
+            voice="nova",  # Warm, expressive voice
+            input=response_content,
+            speed=1.0,
+            instructions=(
+                "Speak naturally and expressively like a warm, knowledgeable agricultural expert talking to a farmer. "
+                "Match your emotion to the content: be enthusiastic and upbeat when sharing interesting or positive facts, "
+                "be empathetic and gentle when discussing plant diseases or crop problems, "
+                "be clear and encouraging when giving advice or instructions, "
+                "and be friendly and conversational throughout. "
+                "Use natural pauses, vary your pitch and pace, and sound genuinely engaged — like a real human expert who cares."
+            )
+        )
+
+        # Convert response to bytes
+        audio_data = io.BytesIO()
+        for chunk in tts_response.iter_bytes():
+            audio_data.write(chunk)
+        audio_data.seek(0)
+
+        logger.info(f"Voice chat TTS generated ({audio_data.getbuffer().nbytes} bytes)")
+
+        # Return audio with text in headers for frontend to display
+        return StreamingResponse(
+            audio_data,
+            media_type="audio/mpeg",
+            headers={
+                "X-Response-Text": response_content[:500],  # Limit header size
+                "X-Tools-Used": ",".join(tool_calls_made) if tool_calls_made else "none"
+            }
+        )
+
+    except Exception as e:
+        logger.error(f"Voice chat failed: {e}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Voice chat failed: {str(e)}")
+
+
+# -------------------------
 # Knowledge Base Reload Stub
 # -------------------------
 @app.post("/api/kb/reload")
@@ -862,4 +1131,4 @@ def kb_reload():
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("server:app", host="127.0.0.1", port=8000, reload=True)
+    uvicorn.run("server:app", host="127.0.0.1", port=8000, reload='True')
